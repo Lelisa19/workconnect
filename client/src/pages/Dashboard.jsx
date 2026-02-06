@@ -1,52 +1,26 @@
-import React, { useContext, useEffect, useState } from "react";
+import React, { useContext, useEffect } from "react";
 import { AuthContext } from "../context/AuthContext";
-import { Outlet, useNavigate } from "react-router-dom";
+import { Outlet, useNavigate, useLocation } from "react-router-dom";
 
 export default function Dashboard() {
   const { user } = useContext(AuthContext);
-  const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
+  const location = useLocation();
 
   useEffect(() => {
-    setLoading(false);
-
-    // Redirect to the correct nested route based on user role
-    if (user) {
-      switch (user.role) {
-        case "admin":
-          navigate("admin");
-          break;
-        case "employer":
-          navigate("employer");
-          break;
-        case "skilled":
-          navigate("skilled");
-          break;
-        case "nonskilled":
-          navigate("nonskilled");
-          break;
-        default:
-          break;
-      }
+    if (!user) {
+      navigate("/login");
+      return;
     }
-  }, [user, navigate]);
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <p className="text-xl text-gray-500">Loading...</p>
-      </div>
-    );
-  }
+    // already inside correct dashboard → do nothing
+    if (location.pathname !== "/dashboard") return;
 
-  if (!user) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <p className="text-xl text-red-600">Access denied. Please login first.</p>
-      </div>
-    );
-  }
+    // redirect only from /dashboard root
+    navigate(`/dashboard/${user.role}`);
+  }, [user, navigate, location.pathname]);
 
-  // Render nested route here
+  if (!user) return null;
+
   return <Outlet />;
 }
