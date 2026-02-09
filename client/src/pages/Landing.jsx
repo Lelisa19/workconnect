@@ -10,28 +10,28 @@ export default function Landing() {
       title: "Employer",
       desc: "Post jobs and find the right workers",
       icon: <Briefcase size={36} />,
-      path: "/register?role=employer", // goes to employer registration
+      path: "/login?role=employer", // now goes to login first
     },
     {
       role: "skilled",
       title: "Skilled Worker",
       desc: "Showcase skills and apply for professional jobs",
       icon: <Code size={36} />,
-      path: "/register?role=skilled",
+      path: "/login?role=skilled",
     },
     {
       role: "nonskilled",
       title: "Non-Skilled Worker",
       desc: "Find local jobs, shifts, and casual work",
       icon: <Users size={36} />,
-      path: "/register?role=nonskilled",
+      path: "/login?role=nonskilled",
     },
     {
       role: "admin",
       title: "Admin Login",
       desc: "Platform management and monitoring",
       icon: <Shield size={36} />,
-      path: "/login?role=admin", // Admin does NOT have registration
+      path: "/login?role=admin", // admin still goes to login only
     },
   ];
 
@@ -40,16 +40,12 @@ export default function Landing() {
       {/* HEADER */}
       <header className="flex justify-between items-center px-8 py-4 bg-white shadow-md">
         <h1 className="text-3xl font-extrabold text-blue-600">WorkConnect</h1>
-        <p className="text-gray-500 hidden sm:block">
-          Connecting skills to opportunities
-        </p>
+        <p className="text-gray-500 hidden sm:block">Connecting skills to opportunities</p>
       </header>
 
       {/* MAIN */}
       <main className="flex-grow flex flex-col items-center justify-center px-4">
-        <h2 className="text-4xl font-bold text-gray-800 mb-10">
-          I am here to:
-        </h2>
+        <h2 className="text-4xl font-bold text-gray-800 mb-10">I am here to:</h2>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 max-w-4xl w-full">
           {roles.map((item) => (

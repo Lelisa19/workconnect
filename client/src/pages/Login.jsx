@@ -1,5 +1,5 @@
 import React, { useState, useContext } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext";
 
 const ADMIN_EMAIL = "admin@gmail.com";
@@ -8,6 +8,11 @@ const ADMIN_PASSWORD = "admin123";
 export default function Login() {
   const { login } = useContext(AuthContext);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+
+  // ✅ Get role from URL (Landing passes it)
+  const urlRole = searchParams.get("role") || "skilled";
+  const [role, setRole] = useState(urlRole);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -15,32 +20,25 @@ export default function Login() {
   const handleSubmit = (e) => {
     e.preventDefault();
 
-    // ✅ ADMIN LOGIN
+    // ✅ Admin login
     if (email === ADMIN_EMAIL && password === ADMIN_PASSWORD) {
-      const adminUser = {
-        email,
-        role: "admin",
-        name: "System Admin",
-      };
-
-      login(adminUser);
+      login({ email, role: "admin", name: "System Admin" });
       navigate("/dashboard/admin");
       return;
     }
 
-    // ✅ NORMAL USERS
+    // ✅ Check existing users
     const users = JSON.parse(localStorage.getItem("workconnect_users")) || [];
-    const user = users.find(
-      (u) => u.email === email && u.password === password
-    );
+    const user = users.find(u => u.email === email && u.password === password);
 
-    if (!user) {
-      alert("Incorrect email or password");
-      return;
+    if (user) {
+      // ✅ User exists → go to their dashboard
+      login(user);
+      navigate(`/dashboard/${user.role}`);
+    } else {
+      // ✅ User doesn't exist → redirect to register with same role and email
+      navigate(`/register?role=${role}&email=${email}`);
     }
-
-    login(user);
-    navigate(`/dashboard/${user.role}`);
   };
 
   return (
@@ -49,7 +47,9 @@ export default function Login() {
         onSubmit={handleSubmit}
         className="w-full max-w-md bg-white p-8 rounded-2xl shadow-lg"
       >
-        <h2 className="text-2xl font-bold text-center mb-4">Login</h2>
+        <h2 className="text-2xl font-bold text-center mb-4">
+          Login as {role.charAt(0).toUpperCase() + role.slice(1)}
+        </h2>
 
         <input
           type="email"
@@ -73,11 +73,16 @@ export default function Login() {
           Login
         </button>
 
+        {/* ✅ Manual Register Button */}
         <p className="text-sm text-gray-500 text-center mt-6">
           Don’t have an account?{" "}
-          <Link to="/register" className="text-blue-600 hover:underline">
+          <button
+            type="button"
+            className="text-blue-600 hover:underline"
+            onClick={() => navigate(`/register?role=${role}`)}
+          >
             Register
-          </Link>
+          </button>
         </p>
       </form>
     </div>

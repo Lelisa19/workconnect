@@ -1,5 +1,5 @@
-import React, { useState, useContext, useEffect } from "react";
-import { useNavigate, useSearchParams, Link } from "react-router-dom";
+import React, { useState, useEffect, useContext } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext";
 
 export default function Register() {
@@ -7,23 +7,22 @@ export default function Register() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
-  // ✅ READ ROLE FROM URL
-  const urlRole = searchParams.get("role");
-  const [role, setRole] = useState(urlRole || "skilled");
+  // Get role & email from URL (Landing or Login redirect)
+  const urlRole = searchParams.get("role") || "skilled";
+  const urlEmail = searchParams.get("email") || "";
 
-  // form states
-  const [email, setEmail] = useState("");
+  const [role, setRole] = useState(urlRole);
+  const [email, setEmail] = useState(urlEmail);
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [skills, setSkills] = useState("");
   const [company, setCompany] = useState("");
 
-  // ✅ SYNC ROLE IF URL CHANGES
+  // Sync role & email if URL changes
   useEffect(() => {
-    if (urlRole) {
-      setRole(urlRole);
-    }
-  }, [urlRole]);
+    if (urlRole) setRole(urlRole);
+    if (urlEmail) setEmail(urlEmail);
+  }, [urlRole, urlEmail]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -35,20 +34,19 @@ export default function Register() {
       return;
     }
 
+    // Create new user
     const newUser = {
       role,
       email,
       password,
       name: role === "employer" ? company : name,
-      skills: role === "skilled"
-        ? skills.split(",").map((s) => s.trim())
-        : [],
+      skills: role === "skilled" ? skills.split(",").map((s) => s.trim()) : [],
     };
 
     users.push(newUser);
     localStorage.setItem("workconnect_users", JSON.stringify(users));
 
-    // ✅ CREATE DEFAULT PROFILES
+    // Save default profile by role
     if (role === "skilled") {
       localStorage.setItem(
         `wc_skilled_profile_${email}`,
@@ -62,9 +60,7 @@ export default function Register() {
           experience: 0,
         })
       );
-    }
-
-    if (role === "nonskilled") {
+    } else if (role === "nonskilled") {
       localStorage.setItem(
         `wc_nonskilled_profile_${email}`,
         JSON.stringify({
@@ -76,9 +72,7 @@ export default function Register() {
           phone: "",
         })
       );
-    }
-
-    if (role === "employer") {
+    } else if (role === "employer") {
       localStorage.setItem(
         `wc_employer_profile_${email}`,
         JSON.stringify({
@@ -92,10 +86,10 @@ export default function Register() {
       );
     }
 
-    // ✅ LOGIN IMMEDIATELY
+    // ✅ Login immediately
     login(newUser);
 
-    // ✅ REDIRECT CORRECTLY
+    // ✅ Navigate to the correct dashboard by role
     navigate(`/dashboard/${role}`);
   };
 
@@ -109,39 +103,19 @@ export default function Register() {
           Register as {role.charAt(0).toUpperCase() + role.slice(1)}
         </h2>
 
-        {/* ROLE SWITCH (optional but kept) */}
-        <div className="flex justify-between mb-4">
-          {["skilled", "nonskilled", "employer"].map((r) => (
-            <button
-              key={r}
-              type="button"
-              onClick={() => setRole(r)}
-              className={`px-3 py-2 rounded-lg text-sm font-semibold ${
-                role === r
-                  ? "bg-blue-600 text-white"
-                  : "bg-gray-200"
-              }`}
-            >
-              {r}
-            </button>
-          ))}
-        </div>
-
-        {/* NAME / COMPANY */}
+        {/* Name / Company */}
         <input
           type="text"
           placeholder={role === "employer" ? "Company Name" : "Full Name"}
           value={role === "employer" ? company : name}
           onChange={(e) =>
-            role === "employer"
-              ? setCompany(e.target.value)
-              : setName(e.target.value)
+            role === "employer" ? setCompany(e.target.value) : setName(e.target.value)
           }
           className="w-full px-4 py-2 mb-3 border rounded-lg"
           required
         />
 
-        {/* SKILLS */}
+        {/* Skills only for Skilled */}
         {role === "skilled" && (
           <input
             type="text"
@@ -153,7 +127,7 @@ export default function Register() {
           />
         )}
 
-        {/* EMAIL */}
+        {/* Email */}
         <input
           type="email"
           placeholder="Email"
@@ -163,28 +137,33 @@ export default function Register() {
           required
         />
 
-        {/* PASSWORD */}
+        {/* Password */}
         <input
           type="password"
           placeholder="Password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          className="w-full px-4 py-3 mb-4 border rounded-lg"
+          className="w-full px-4 py-2 mb-4 border rounded-lg"
           required
         />
 
         <button
           type="submit"
-          className="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700"
+          className="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold mb-3"
         >
           Register
         </button>
 
-        <p className="text-center text-sm text-gray-500 mt-5">
+        {/* Login redirect */}
+        <p className="text-center text-sm text-gray-500 mt-2">
           Already have an account?{" "}
-          <Link to="/login" className="text-blue-600 hover:underline">
+          <button
+            type="button"
+            className="text-blue-600 hover:underline"
+            onClick={() => navigate(`/login?role=${role}&email=${email}`)}
+          >
             Login
-          </Link>
+          </button>
         </p>
       </form>
     </div>

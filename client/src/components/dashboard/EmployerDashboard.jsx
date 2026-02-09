@@ -1,335 +1,424 @@
-import React, { useEffect, useState } from "react";
-import { FaUserCircle, FaCheckCircle } from "react-icons/fa";
-
-// =================== WCButton ===================
-const WCButton = ({ children, variant = "primary", className = "", ...props }) => {
-  const base = "font-medium px-5 py-2 rounded-lg shadow transition duration-200";
-  const styles = {
-    primary: "bg-blue-600 text-white hover:bg-blue-700",
-    secondary: "bg-green-600 text-white hover:bg-green-700",
-    danger: "bg-red-600 text-white hover:bg-red-700",
-  };
-  return (
-    <button className={`${base} ${styles[variant]} ${className}`} {...props}>
-      {children}
-    </button>
-  );
-};
+import React, { useEffect, useState, useContext } from "react";
+import { FaUserCircle } from "react-icons/fa";
+import { AuthContext } from "../../context/AuthContext";
+import { load, save } from "../../utils/storage";
+import { useNavigate } from "react-router-dom";
 
 export default function EmployerDashboard() {
-  // ===== Company Profile =====
-  const [companyProfile, setCompanyProfile] = useState({
-    name: "",
-    email: "",
-    desc: "",
-    industry: "",
+  const { user } = useContext(AuthContext);
+  const navigate = useNavigate();
+  const userEmail = user?.email;
+
+  // ----------------- Profile -----------------
+  const [profile, setProfile] = useState(() =>
+    load(`wc_employer_profile_${userEmail}`, {
+      name: user?.name || "",
+      email: user?.email || "",
+      avatar: null,
+      industry: "",
+      location: "",
+      phone: "",
+    })
+  );
+  const [editingProfile, setEditingProfile] = useState(false);
+
+  // ----------------- Job Posting -----------------
+  const [jobs, setJobs] = useState(() => load(`wc_jobs_${userEmail}`, []));
+  const [jobForm, setJobForm] = useState({
+    title: "",
+    description: "",
+    category: "skilled",
     location: "",
-    logo: null,
+    salary: "",
   });
-  const [editingProfile, setEditingProfile] = useState(true);
-  const [verified] = useState(true);
+  const [editingJobIndex, setEditingJobIndex] = useState(null);
 
-  // ===== Jobs =====
-  const [jobs, setJobs] = useState([]);
-  const [jobTitle, setJobTitle] = useState("");
-  const [jobCategory, setJobCategory] = useState("skilled");
-  const [jobLocation, setJobLocation] = useState("");
-  const [jobSalary, setJobSalary] = useState("");
-  const [jobType, setJobType] = useState("full-time");
-  const [searchJobs, setSearchJobs] = useState("");
-
-  // ===== Employees =====
-  const [employeeRequests, setEmployeeRequests] = useState([]);
-  const [availableEmployees, setAvailableEmployees] = useState([]);
-  const [companyEmployees, setCompanyEmployees] = useState([]);
-  const [previewEmployee, setPreviewEmployee] = useState(null);
-  const [filterEmployeeType, setFilterEmployeeType] = useState("all");
-
-  // ===== Load Local Storage =====
-  useEffect(() => {
-    // Load company profile
-    const storedProfile = JSON.parse(localStorage.getItem("employer_profile"));
-    if (storedProfile) setCompanyProfile(storedProfile);
-
-    // Load company employees
-    const storedEmployees = JSON.parse(localStorage.getItem("company_employees")) || [];
-    setCompanyEmployees(storedEmployees);
-
-    // Load jobs
-    const storedJobs = JSON.parse(localStorage.getItem("workconnect_jobs")) || [];
-    setJobs(storedJobs);
-
-    // Load all registered users as available employees (skilled + nonskilled)
-    const allUsers = JSON.parse(localStorage.getItem("workconnect_users")) || [];
-    const available = allUsers.filter(
-      (u) =>
-        !storedEmployees.some((e) => e.email === u.email) &&
-        !employeeRequests.some((e) => e.email === u.email) &&
-        u.role !== "employer"
-    );
-    setAvailableEmployees(available);
-  }, []);
-
-  // ===== Handlers =====
-  const handleProfileSave = () => {
-    localStorage.setItem("employer_profile", JSON.stringify(companyProfile));
-    setEditingProfile(false);
-  };
-
-  const handleLogoUpload = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => setCompanyProfile({ ...companyProfile, logo: reader.result });
-    reader.readAsDataURL(file);
-  };
-
-  // ===== Jobs =====
-  const handlePostJob = (e) => {
-    e.preventDefault();
-    const employerEmail = companyProfile.email || JSON.parse(localStorage.getItem("workconnect_user"))?.email;
-    if (!employerEmail) return alert("You must be logged in.");
-
-    const newJob = {
-      id: Date.now(),
-      title: jobTitle,
-      category: jobCategory,
-      location: jobLocation,
-      salary: jobSalary,
-      type: jobType,
-      employerEmail,
-      status: "Open",
-    };
-
-    const updatedJobs = [...jobs, newJob];
-    setJobs(updatedJobs);
-    localStorage.setItem("workconnect_jobs", JSON.stringify(updatedJobs));
-
-    setJobTitle(""); setJobLocation(""); setJobSalary(""); setJobType("full-time"); setJobCategory("skilled");
-  };
-
-  const handleDeleteJob = (id) => {
-    const updated = jobs.filter(j => j.id !== id);
-    setJobs(updated);
-    localStorage.setItem("workconnect_jobs", JSON.stringify(updated));
-  };
-
-  // ===== Employee Controls =====
-  const handleAcceptEmployee = (emp) => {
-    const accepted = { ...emp, status: "active", jobTitle: "", salary: "", department: "" };
-    const updated = [...companyEmployees, accepted];
-    setCompanyEmployees(updated);
-    localStorage.setItem("company_employees", JSON.stringify(updated));
-
-    // remove from requests or available list
-    setEmployeeRequests(employeeRequests.filter(e => e.email !== emp.email));
-    setAvailableEmployees(availableEmployees.filter(e => e.email !== emp.email));
-    setPreviewEmployee(null);
-  };
-
-  const handleRejectEmployee = (empEmail, from = "request") => {
-    if (from === "request") setEmployeeRequests(employeeRequests.filter(e => e.email !== empEmail));
-    if (from === "available") setAvailableEmployees(availableEmployees.filter(e => e.email !== empEmail));
-    setPreviewEmployee(null);
-  };
-
-  const handleSendRequest = (emp) => {
-    setEmployeeRequests([...employeeRequests, emp]);
-    setAvailableEmployees(availableEmployees.filter(e => e.email !== emp.email));
-  };
-
-  const handleUpdateEmployee = (email, updates) => {
-    const updated = companyEmployees.map(emp => emp.email === email ? { ...emp, ...updates } : emp);
-    setCompanyEmployees(updated);
-    localStorage.setItem("company_employees", JSON.stringify(updated));
-  };
-
-  const handleDeleteEmployee = (email) => {
-    const updated = companyEmployees.filter(emp => emp.email !== email);
-    setCompanyEmployees(updated);
-    localStorage.setItem("company_employees", JSON.stringify(updated));
-  };
-
-  const filteredJobs = jobs.filter(job =>
-    job.employerEmail === companyProfile.email &&
-    job.title.toLowerCase().includes(searchJobs.toLowerCase())
+  // ----------------- Worker Requests -----------------
+  const [workerRequests, setWorkerRequests] = useState(() =>
+    load(`wc_employee_requests_${userEmail}`, [])
   );
 
-  const filteredCompanyEmployees =
-    filterEmployeeType === "all"
-      ? companyEmployees
-      : companyEmployees.filter(e => e.role === filterEmployeeType);
+  // ----------------- Available Workers -----------------
+  const [availableWorkers, setAvailableWorkers] = useState([]);
 
-  // ===== JSX =====
+  // ----------------- Preview Modal -----------------
+  const [previewWorker, setPreviewWorker] = useState(null);
+
+  // ----------------- Load all workers -----------------
+  useEffect(() => {
+    const allUsers = load("workconnect_users", []);
+
+    // skilled + non-skilled users only
+    const workers = allUsers.filter(
+      u => u.role === "skilled" || u.role === "nonskilled"
+    );
+
+    // emails that already sent requests
+    const requestEmails = workerRequests.map(r => r.email);
+
+    const workersWithProfiles = workers
+      .filter(w => !requestEmails.includes(w.email))
+      .map(w => {
+        const profileKey =
+          w.role === "skilled"
+            ? `wc_skilled_profile_${w.email}`
+            : `wc_nonskilled_profile_${w.email}`;
+
+        const workerProfile = load(profileKey, {});
+
+        return {
+          ...w,
+          ...workerProfile,
+        };
+      });
+
+    setAvailableWorkers(workersWithProfiles);
+  }, [workerRequests]);
+
+  // ----------------- Persist data -----------------
+  useEffect(() => save(`wc_employer_profile_${userEmail}`, profile), [profile]);
+  useEffect(() => save(`wc_jobs_${userEmail}`, jobs), [jobs]);
+  useEffect(() => save(`wc_employee_requests_${userEmail}`, workerRequests), [workerRequests]);
+
+  // ----------------- Handlers -----------------
+  const toggleProfileEdit = () => setEditingProfile(!editingProfile);
+
+  const handleJobFormChange = (e) =>
+    setJobForm({ ...jobForm, [e.target.name]: e.target.value });
+
+  const addJob = () => {
+    if (!jobForm.title || !jobForm.description) return alert("Fill title and description");
+    const newJobs = [...jobs, { ...jobForm, id: Date.now() }];
+    setJobs(newJobs);
+    setJobForm({ title: "", description: "", category: "skilled", location: "", salary: "" });
+  };
+
+  const editJob = (index) => {
+    setEditingJobIndex(index);
+    setJobForm(jobs[index]);
+  };
+
+  const updateJob = () => {
+    const updatedJobs = [...jobs];
+    updatedJobs[editingJobIndex] = { ...jobForm, id: jobs[editingJobIndex].id };
+    setJobs(updatedJobs);
+    setEditingJobIndex(null);
+    setJobForm({ title: "", description: "", category: "skilled", location: "", salary: "" });
+  };
+
+  const deleteJob = (index) => setJobs(jobs.filter((_, i) => i !== index));
+
+  const acceptWorkerRequest = (worker) => {
+    setWorkerRequests(prev => prev.filter(w => w.email !== worker.email));
+    alert(`Accepted request from ${worker.name}`);
+  };
+
+  const rejectWorkerRequest = (worker) => {
+    setWorkerRequests(prev => prev.filter(w => w.email !== worker.email));
+  };
+
+  const sendRequestToWorker = (worker) => {
+    const key = `wc_worker_requests_${worker.email}`;
+    const existing = load(key, []);
+
+    if (!existing.find(w => w.email === userEmail)) {
+      existing.push({
+        email: userEmail,
+        name: profile.name,
+        industry: profile.industry,
+        location: profile.location,
+        phone: profile.phone,
+      });
+      save(key, existing);
+      alert(`Request sent to ${worker.name}`);
+    }
+  };
+
+  const openChatWithWorker = (worker) => {
+    localStorage.setItem("chat_with", JSON.stringify(worker));
+    navigate("/chat");
+  };
+
+  // ----------------- Render -----------------
   return (
-    <div className="min-h-screen bg-gradient-to-br from-green-50 to-yellow-50 p-6">
+    <div className="min-h-screen bg-slate-50 p-6 space-y-8">
 
-      {/* ===== Profile ===== */}
-      <section className="max-w-5xl mx-auto bg-white rounded-xl shadow-lg p-6 mb-8">
-        {editingProfile ? (
-          <>
-            <h2 className="text-2xl font-bold mb-4">Company Profile Setup</h2>
-            <div className="flex flex-col items-center mb-4">
-              {companyProfile.logo ? <img src={companyProfile.logo} alt="logo" className="w-24 h-24 rounded-full" /> : <FaUserCircle size={90} className="text-gray-400" />}
-              <input type="file" onChange={handleLogoUpload} className="mt-2" />
-            </div>
-            <input className="wc-input mb-2" placeholder="Company Name" value={companyProfile.name} onChange={e => setCompanyProfile({ ...companyProfile, name: e.target.value })} />
-            <input className="wc-input mb-2" placeholder="Email" value={companyProfile.email} onChange={e => setCompanyProfile({ ...companyProfile, email: e.target.value })} />
-            <input className="wc-input mb-2" placeholder="Industry" value={companyProfile.industry} onChange={e => setCompanyProfile({ ...companyProfile, industry: e.target.value })} />
-            <input className="wc-input mb-2" placeholder="Location" value={companyProfile.location} onChange={e => setCompanyProfile({ ...companyProfile, location: e.target.value })} />
-            <textarea className="wc-input mb-2" placeholder="Company Description" value={companyProfile.desc} onChange={e => setCompanyProfile({ ...companyProfile, desc: e.target.value })} />
-            <WCButton variant="primary" onClick={handleProfileSave}>Save Profile</WCButton>
-          </>
-        ) : (
-          <div className="text-center">
-            {companyProfile.logo ? <img src={companyProfile.logo} className="w-24 h-24 mx-auto rounded-full mb-2" /> : <FaUserCircle size={90} className="mx-auto text-gray-400 mb-2" />}
-            <h2 className="text-2xl font-bold flex justify-center gap-2">{companyProfile.name} {verified && <FaCheckCircle className="text-blue-600" />}</h2>
-            <p className="text-gray-600">{companyProfile.industry} • {companyProfile.location}</p>
-            <p className="text-gray-700">{companyProfile.desc}</p>
-            <p className="text-gray-600 mt-1">Email: {companyProfile.email}</p>
-            <div className="flex justify-center gap-6 mt-4 text-sm">
-              <span><b>{filteredJobs.length}</b> Jobs Posted</span>
-              <span><b>{companyEmployees.length}</b> Employees</span>
-            </div>
-            <WCButton variant="secondary" className="mt-4" onClick={() => setEditingProfile(true)}>Edit Profile</WCButton>
-          </div>
-        )}
-      </section>
+      {/* Profile */}
+     <div className="bg-gradient-to-br from-white to-blue-50 rounded-3xl shadow-xl p-8 flex flex-col items-center space-y-5 text-center relative overflow-hidden">
+  {/* Decorative overlay */}
+  <div className="absolute top-0 left-0 w-full h-1/3 bg-gradient-to-r from-blue-200 to-indigo-300 opacity-20 rounded-t-3xl pointer-events-none"></div>
 
-      {/* ===== Horizontal Flow: Jobs + Employees ===== */}
-      <div className="flex flex-col lg:flex-row gap-6">
+  {/* Avatar */}
+  <div className="w-32 h-32 rounded-full bg-gray-200 shadow-lg flex items-center justify-center overflow-hidden ring-4 ring-blue-200">
+    {profile.avatar ? (
+      <img src={profile.avatar} className="w-full h-full object-cover" />
+    ) : (
+      <FaUserCircle className="text-gray-400 text-7xl" />
+    )}
+  </div>
 
-        {/* ===== Job Section ===== */}
-        <section className="flex-1 bg-white rounded-xl shadow p-6">
-          <h2 className="wc-section-title mb-3">Jobs</h2>
-          <form className="flex flex-col gap-3 mb-4" onSubmit={handlePostJob}>
-            <input className="wc-input" placeholder="Job Title" value={jobTitle} onChange={e => setJobTitle(e.target.value)} />
-            <input className="wc-input" placeholder="Location" value={jobLocation} onChange={e => setJobLocation(e.target.value)} />
-            <input className="wc-input" placeholder="Salary" value={jobSalary} onChange={e => setJobSalary(e.target.value)} />
-            <select className="wc-input" value={jobCategory} onChange={e => setJobCategory(e.target.value)}>
-              <option value="skilled">Skilled</option>
-              <option value="nonskilled">Non-Skilled</option>
-            </select>
-            <select className="wc-input" value={jobType} onChange={e => setJobType(e.target.value)}>
-              <option value="full-time">Full-Time</option>
-              <option value="part-time">Part-Time</option>
-              <option value="contract">Contract</option>
-            </select>
-            <WCButton variant="primary">Post Job</WCButton>
-          </form>
-          <h3 className="font-semibold mb-2">Your Job Listings</h3>
-          <div className="max-h-96 overflow-y-auto">
-            {filteredJobs.map(job => (
-              <div key={job.id} className="border rounded p-3 flex justify-between items-center mb-2">
+  {/* Upload label */}
+  <label className="text-sm text-blue-700 font-medium cursor-pointer hover:underline transition">
+    Upload photo
+    <input type="file" className="hidden" onChange={e => {
+      const f = e.target.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => setProfile({ ...profile, avatar: r.result });
+      r.readAsDataURL(f);
+    }} />
+  </label>
+
+  {/* Input fields */}
+  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full max-w-md">
+    {[
+      { placeholder: "Full Name", value: profile.name, key: "name" },
+      { placeholder: "Email", value: profile.email, readOnly: true, key: "email" },
+      { placeholder: "Industry", value: profile.industry, key: "industry" },
+      { placeholder: "Location", value: profile.location, key: "location" },
+      { placeholder: "Phone", value: profile.phone, key: "phone" },
+    ].map((field) => (
+      <input
+        key={field.key}
+        placeholder={field.placeholder}
+        value={field.value}
+        readOnly={field.readOnly || !editingProfile}
+        disabled={!editingProfile && !field.readOnly}
+        onChange={e => setProfile({ ...profile, [field.key]: e.target.value })}
+        className={`rounded-xl px-4 py-2 shadow-inner focus:ring-2 focus:ring-blue-300 focus:outline-none transition placeholder-gray-400 ${
+          field.readOnly ? "bg-gray-100 cursor-not-allowed" : "bg-white"
+        }`}
+      />
+    ))}
+  </div>
+
+  {/* Button */}
+  <button
+    className="mt-4 bg-gradient-to-r from-blue-500 to-indigo-600 text-white px-8 py-3 rounded-full font-semibold shadow-lg hover:scale-105 hover:shadow-xl transition-transform duration-300"
+    onClick={toggleProfileEdit}
+  >
+    {editingProfile ? "Save Profile" : "Edit Profile"}
+  </button>
+</div>
+
+
+      {/* Job Posting */}
+      <div className="bg-white rounded-2xl shadow-md p-6">
+        <h2 className="text-xl font-semibold mb-3">Post a Job</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <input name="title" placeholder="Job Title" value={jobForm.title} onChange={handleJobFormChange} className="border rounded-lg px-3 py-2" />
+          <input name="location" placeholder="Location" value={jobForm.location} onChange={handleJobFormChange} className="border rounded-lg px-3 py-2" />
+          <select name="category" value={jobForm.category} onChange={handleJobFormChange} className="border rounded-lg px-3 py-2">
+            <option value="skilled">Skilled</option>
+            <option value="nonskilled">Non-Skilled</option>
+          </select>
+          <input name="salary" placeholder="Salary" value={jobForm.salary} onChange={handleJobFormChange} className="border rounded-lg px-3 py-2" />
+          <textarea name="description" placeholder="Description" value={jobForm.description} onChange={handleJobFormChange} className="border rounded-lg px-3 py-2 md:col-span-2"></textarea>
+        </div>
+        <button className="mt-3 bg-green-600 text-white px-6 py-2 rounded-full" onClick={editingJobIndex === null ? addJob : updateJob}>
+          {editingJobIndex === null ? "Add Job" : "Update Job"}
+        </button>
+
+        {/* Existing Jobs */}
+        <div className="mt-6">
+          <h3 className="font-semibold mb-2">Your Jobs</h3>
+          {jobs.length === 0 ? <p className="text-gray-500">No jobs posted yet.</p> :
+            jobs.map((job, idx) => (
+              <div key={job.id} className="border p-3 rounded flex justify-between items-center mb-2">
                 <div>
-                  <p className="font-semibold">{job.title}</p>
-                  <p className="text-sm text-gray-600">{job.category} • {job.type} • {job.location}</p>
+                  <h4 className="font-semibold">{job.title}</h4>
+                  <p className="text-sm text-gray-500">{job.category} • {job.location} • {job.salary}</p>
+                  <p className="text-sm">{job.description}</p>
                 </div>
-                <div className="flex gap-2 items-center">
-                  <span className="text-green-600 text-sm">{job.status}</span>
-                  <WCButton variant="danger" onClick={() => handleDeleteJob(job.id)}>Delete</WCButton>
+                <div className="flex gap-2">
+                  <button className="bg-yellow-400 text-white px-3 py-1 rounded" onClick={() => editJob(idx)}>Edit</button>
+                  <button className="bg-red-600 text-white px-3 py-1 rounded" onClick={() => deleteJob(idx)}>Delete</button>
                 </div>
               </div>
-            ))}
-          </div>
-        </section>
-
-        {/* ===== Employees Section ===== */}
-        <section className="flex-1 flex flex-col gap-6">
-
-          {/* Employee Requests */}
-          <div className="bg-white rounded-xl shadow p-6 flex-1">
-            <h2 className="wc-section-title mb-3">Employee Requests</h2>
-            <div className="max-h-96 overflow-y-auto">
-              {employeeRequests.length === 0 ? <p className="text-gray-500">No requests</p> :
-                employeeRequests.map(emp => (
-                  <div key={emp.email} className="border rounded p-3 flex justify-between items-center mb-2">
-                    <p className="font-semibold">{emp.name} ({emp.role})</p>
-                    <div className="flex gap-2">
-                      <WCButton variant="secondary" onClick={() => setPreviewEmployee(emp)}>View Profile</WCButton>
-                      <WCButton variant="primary" onClick={() => handleAcceptEmployee(emp)}>Accept</WCButton>
-                      <WCButton variant="danger" onClick={() => handleRejectEmployee(emp.email, "request")}>Reject</WCButton>
-                    </div>
-                  </div>
-                ))
-              }
-            </div>
-          </div>
-
-          {/* Available Employees */}
-          <div className="bg-white rounded-xl shadow p-6 flex-1">
-            <h2 className="wc-section-title mb-3">Available Employees</h2>
-            <div className="max-h-96 overflow-y-auto">
-              {availableEmployees.length === 0 ? <p className="text-gray-500">No available employees</p> :
-                availableEmployees.map(emp => (
-                  <div key={emp.email} className="border rounded p-3 flex justify-between items-center mb-2">
-                    <p className="font-semibold">{emp.name} ({emp.role})</p>
-                    <div className="flex gap-2">
-                      <WCButton variant="secondary" onClick={() => setPreviewEmployee(emp)}>View Profile</WCButton>
-                      <WCButton variant="primary" onClick={() => handleSendRequest(emp)}>Send Request</WCButton>
-                    </div>
-                  </div>
-                ))
-              }
-            </div>
-          </div>
-
-          {/* Company Employees */}
-          <div className="bg-white rounded-xl shadow p-6 flex-1">
-            <h2 className="wc-section-title mb-3">Company Employees</h2>
-            <select className="wc-input mb-3" value={filterEmployeeType} onChange={e => setFilterEmployeeType(e.target.value)}>
-              <option value="all">All</option>
-              <option value="skilled">Skilled</option>
-              <option value="nonskilled">Non-Skilled</option>
-            </select>
-            <div className="max-h-96 overflow-y-auto">
-              {filteredCompanyEmployees.length === 0 ? <p className="text-gray-500">No employees yet</p> :
-                filteredCompanyEmployees.map(emp => (
-                  <div key={emp.email} className="border p-3 rounded mb-2 flex flex-col md:flex-row justify-between gap-3">
-                    <div className="flex flex-col gap-2">
-                      <p className="font-semibold">{emp.name} ({emp.role})</p>
-                      <input className="wc-input" placeholder="Job Title" value={emp.jobTitle} onChange={e => handleUpdateEmployee(emp.email, { jobTitle: e.target.value })} />
-                      <input className="wc-input" placeholder="Salary" value={emp.salary} onChange={e => handleUpdateEmployee(emp.email, { salary: e.target.value })} />
-                      <input className="wc-input" placeholder="Department" value={emp.department} onChange={e => handleUpdateEmployee(emp.email, { department: e.target.value })} />
-                    </div>
-                    <div className="flex items-center gap-2 mt-2 md:mt-0 flex-wrap">
-                      <select className="wc-input" value={emp.status} onChange={e => handleUpdateEmployee(emp.email, { status: e.target.value })}>
-                        <option value="active">Active</option>
-                        <option value="inactive">Inactive</option>
-                        <option value="terminated">Terminated</option>
-                      </select>
-                      <WCButton variant="danger" onClick={() => handleDeleteEmployee(emp.email)}>Remove</WCButton>
-                    </div>
-                  </div>
-                ))
-              }
-            </div>
-          </div>
-        </section>
+            ))
+          }
+        </div>
       </div>
 
-      {/* Employee Preview Modal */}
-      {previewEmployee && (
-        <div className="fixed inset-0 bg-black bg-opacity-40 flex justify-center items-center p-4 z-50">
-          <div className="bg-white rounded-xl shadow-lg p-6 max-w-md w-full overflow-y-auto max-h-[90vh]">
-            <h3 className="text-xl font-bold mb-2">{previewEmployee.name} ({previewEmployee.role})</h3>
-            <p><b>Email:</b> {previewEmployee.email}</p>
-            {previewEmployee.skills && <p><b>Skills:</b> {previewEmployee.skills}</p>}
-            {previewEmployee.experience && <p><b>Experience:</b> {previewEmployee.experience}</p>}
-            <div className="flex justify-end gap-3 mt-4 flex-wrap">
-              <WCButton variant="primary" onClick={() => handleAcceptEmployee(previewEmployee)}>Accept</WCButton>
-              <WCButton variant="danger" onClick={() => handleRejectEmployee(previewEmployee.email, employeeRequests.find(e => e.email === previewEmployee.email) ? "request" : "available")}>Reject</WCButton>
-              <WCButton variant="secondary" onClick={() => setPreviewEmployee(null)}>Close</WCButton>
+      {/* Worker Requests */}
+      {/* Worker Requests */}
+<div className="bg-white rounded-2xl shadow-md p-6">
+  <h2 className="text-xl font-semibold mb-4">Worker Requests</h2>
+  {workerRequests.length === 0 ? (
+    <p className="text-gray-500">No worker requests.</p>
+  ) : (
+    <div className="flex space-x-6 overflow-x-auto py-2">
+      {workerRequests.map((worker) => (
+        <div key={worker.email} className="border rounded-lg p-4 shadow-md min-w-[280px] flex flex-col justify-between">
+          {/* Worker Info */}
+          <div className="flex items-center gap-3 mb-3">
+            <div className="w-14 h-14 rounded-full overflow-hidden bg-gray-200 flex items-center justify-center">
+              {worker.avatar ? (
+                <img src={worker.avatar} className="w-full h-full object-cover" />
+              ) : (
+                <FaUserCircle className="text-gray-400 w-full h-full" />
+              )}
+            </div>
+            <div>
+              <h3 className="font-semibold">{worker.name}</h3>
+              <p className="text-sm text-gray-500">{worker.role} • {worker.email}</p>
             </div>
           </div>
-        </div>
-      )}
 
-      {/* Footer */}
-      <footer className="mt-12 text-center text-gray-600 text-sm">
-        <p>© {new Date().getFullYear()} WorkConnect. All rights reserved.</p>
-        <p className="mt-1">Connecting Skilled & Non-Skilled Workers with Trusted Employers</p>
-      </footer>
+          {/* Worker Details */}
+          <p className="text-sm text-gray-600 mb-3">
+            Phone: {worker.phone || "N/A"} <br />
+            Skills: {worker.skills?.join(", ") || "N/A"} <br />
+            Availability: {worker.availability || "N/A"}
+          </p>
+
+          {/* Action Buttons */}
+          <div className="flex flex-wrap gap-2">
+            <button
+              className="bg-green-600 text-white px-3 py-1 rounded"
+              onClick={() => acceptWorkerRequest(worker)}
+            >
+              Accept
+            </button>
+            <button
+              className="bg-red-600 text-white px-3 py-1 rounded"
+              onClick={() => rejectWorkerRequest(worker)}
+            >
+              Reject
+            </button>
+            <button
+              className="bg-blue-600 text-white px-3 py-1 rounded"
+              onClick={() => openChatWithWorker(worker)}
+            >
+              Chat
+            </button>
+            <button
+            className="bg-gray-300 text-gray-800 px-3 py-1 rounded"
+            onClick={() => setPreviewWorker(worker)}
+          >
+            View
+          </button>
+          </div>
+        </div>
+      ))}
+    </div>
+  )}
+</div>
+
+
+      {/* Available Workers */}
+    
+<div className="bg-white rounded-2xl shadow-md p-6">
+  <h2 className="text-xl font-semibold mb-3">Available Workers</h2>
+  {availableWorkers.length === 0 ? (
+    <p className="text-gray-500">No available workers.</p>
+  ) : (
+    availableWorkers.map(worker => (
+      <div
+        key={worker.email}
+        className="border p-3 rounded flex justify-between items-center mb-2"
+      >
+        <div>
+          <h3 className="font-semibold">{worker.name}</h3>
+          <p className="text-sm">
+            {worker.role} • {worker.availability || "Available"}
+          </p>
+          {worker.skills && (
+            <p className="text-xs text-gray-500">
+              Skills: {worker.skills.join(", ")}
+            </p>
+          )}
+        </div>
+        <div className="flex gap-2">
+          <button
+            className="bg-gray-300 text-gray-800 px-3 py-1 rounded"
+            onClick={() => setPreviewWorker(worker)}
+          >
+            View
+          </button>
+          <button
+            className="bg-blue-600 text-white px-3 py-1 rounded"
+            onClick={() => sendRequestToWorker(worker)}
+          >
+            Send Request
+          </button>
+          <button
+            className="bg-purple-600 text-white px-3 py-1 rounded"
+            onClick={() => openChatWithWorker(worker)}
+          >
+            Chat
+          </button>
+        </div>
+      </div>
+    ))
+  )}
+</div>
+
+
+    {/* Preview Worker Modal */}
+{previewWorker && (
+  <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+    <div className="bg-white rounded-2xl shadow-lg max-w-md w-full relative overflow-hidden">
+      {/* Close button */}
+      <button
+        className="absolute top-3 right-3 text-gray-500 hover:text-gray-700"
+        onClick={() => setPreviewWorker(null)}
+      >
+        X
+      </button>
+
+      {/* Profile Header */}
+      <div className="bg-blue-100 p-6 flex flex-col items-center">
+       <div className="w-32 h-32 rounded-full bg-gray-200 overflow-hidden border-4 border-white shadow-md relative">
+  {previewWorker.avatar ? (
+    <img
+      src={previewWorker.avatar}
+      alt={previewWorker.name}
+      className="w-full h-full object-cover"
+    />
+  ) : (
+    <FaUserCircle className="absolute inset-0 w-full h-full text-gray-400" />
+  )}
+</div>
+        <h2 className="text-2xl font-bold mt-4">{previewWorker.name}</h2>
+        <p className="text-gray-600">{previewWorker.role}</p>
+        <p className="text-gray-500 text-sm">{previewWorker.availability || "Available"}</p>
+      </div>
+
+      {/* Profile Details */}
+      <div className="p-6 space-y-3">
+        <p><strong>Email:</strong> {previewWorker.email}</p>
+        <p><strong>Phone:</strong> {previewWorker.phone}</p>
+        {previewWorker.skills && (
+          <p><strong>Skills:</strong> {previewWorker.skills.join(", ")}</p>
+        )}
+        {previewWorker.location && (
+          <p><strong>Location:</strong> {previewWorker.location}</p>
+        )}
+        {previewWorker.industry && (
+          <p><strong>Industry:</strong> {previewWorker.industry}</p>
+        )}
+
+        {/* Action Buttons */}
+        <div className="flex gap-3 mt-4 justify-center">
+          <button
+            className="bg-blue-600 text-white px-4 py-2 rounded-full hover:bg-blue-700"
+            onClick={() => sendRequestToWorker(previewWorker)}
+          >
+            Send Request
+          </button>
+          <button
+            className="bg-purple-600 text-white px-4 py-2 rounded-full hover:bg-purple-700"
+            onClick={() => { openChatWithWorker(previewWorker); setPreviewWorker(null); }}
+          >
+            Chat
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+)}
+
+  
     </div>
   );
 }
