@@ -40,7 +40,7 @@ export default function Landing() {
       {/* HEADER */}
       <header className="flex justify-between items-center px-8 py-4 bg-white shadow-md">
         <h1 className="text-3xl font-extrabold text-blue-600">WorkConnect</h1>
-        <p className="text-gray-500 hidden sm:block">Connecting skills to opportunities</p>
+        <p className="text-blue-500 hidden sm:block">Connecting skills to opportunities</p>
       </header>
 
       {/* MAIN */}
@@ -79,18 +79,7 @@ export default function Landing() {
         </div>
       </main>
 
-      {/* FOOTER */}
-      <footer className="bg-white border-t py-4 text-center text-sm text-gray-600">
-        <span className="mx-3 cursor-pointer hover:text-blue-600 transition">About</span>
-        <span className="mx-3 cursor-pointer hover:text-blue-600 transition">Contact</span>
-        <span className="mx-3 cursor-pointer hover:text-blue-600 transition">Privacy</span>
-        <span
-          className="mx-3 cursor-pointer text-blue-600 font-medium hover:underline"
-          onClick={() => navigate("/login")}
-        >
-          Login
-        </span>
-      </footer>
+      
     </div>
   );
 }

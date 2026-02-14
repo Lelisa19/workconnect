@@ -4,6 +4,8 @@ import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import Dashboard from "./pages/Dashboard";
+import About from "./pages/About";
+import Contact from "./pages/Contact";
 
 import AdminDashboard from "./components/dashboard/AdminDashboard";
 import EmployerDashboard from "./components/dashboard/EmployerDashboard";
@@ -20,13 +22,29 @@ function App() {
       {/* ---------- Header / Logo ---------- */}
       <header className="bg-blue-600 text-white p-4 flex items-center justify-between shadow-md">
         <Link to="/" className="flex items-center gap-2">
-          <img src="/logo.png" alt="Logo" className="w-10 h-10 object-contain" />
-          <span className="text-xl font-bold">WorkConnect</span>
+<img
+  src="/logo.jpg"
+  alt="Logo"
+  className="
+    w-16 h-16              /* size */
+    rounded-full           /* circle */
+    object-cover object-top
+    border-2 border-gray-300
+    shadow-lg
+    transition-transform    /* smooth animation */
+    duration-500           /* animation duration */
+    hover:scale-110         /* grow on hover */
+    hover:rotate-12         /* slight rotation on hover */
+  "
+/>          <span className="text-xl font-bold">WorkConnect</span>
         </Link>
+
+        {/* ---------- Navbar Links ---------- */}
         <nav className="space-x-4">
           <Link to="/" className="hover:underline">Home</Link>
           <Link to="/jobs" className="hover:underline">Browse Jobs</Link>
-          
+          <Link to="/about" className="hover:underline">About</Link>
+          <Link to="/contact" className="hover:underline">Contact</Link>
           <Link to="/login" className="hover:underline">Login</Link>
           <Link to="/register" className="hover:underline">Register</Link>
         </nav>
@@ -49,6 +67,8 @@ function App() {
 
           <Route path="/jobs" element={<BrowseJobs />} />
           <Route path="/chat" element={<ChatPage />} />
+          <Route path="/about" element={<About />} />
+          <Route path="/contact" element={<Contact />} />
         </Routes>
       </main>
 
@@ -56,7 +76,6 @@ function App() {
       <footer className="bg-blue-700 text-white p-4 text-center mt-auto">
         © {new Date().getFullYear()} WorkConnect. All rights reserved.
       </footer>
-
     </div>
   );
 }
