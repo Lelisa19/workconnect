@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Routes, Route, Link } from "react-router-dom";
 
 import Landing from "./pages/Landing";
@@ -16,37 +17,81 @@ import BrowseJobs from "./pages/BrowseJobs";
 import ChatPage from "./pages/ChatPage";
 
 function App() {
+  const [menuOpen, setMenuOpen] = useState(false);
+
   return (
     <div className="flex flex-col min-h-screen">
 
       {/* ---------- Header / Logo ---------- */}
       <header className="bg-blue-600 text-white p-4 flex items-center justify-between shadow-md">
         <Link to="/" className="flex items-center gap-2">
-<img
-  src="/logo.jpg"
-  alt="Logo"
-  className="
-    w-16 h-16              /* size */
-    rounded-full           /* circle */
-    object-cover object-top
-    border-2 border-gray-300
-    shadow-lg
-    transition-transform    /* smooth animation */
-    duration-500           /* animation duration */
-    hover:scale-110         /* grow on hover */
-    hover:rotate-12         /* slight rotation on hover */
-  "
-/>          <span className="text-xl font-bold">WorkConnect</span>
+          <img
+            src="/logo.jpg"
+            alt="Logo"
+            className="
+              w-12 h-12 sm:w-16 sm:h-16
+              rounded-full
+              object-cover object-top
+              border-2 border-gray-300
+              shadow-lg
+              transition-transform
+              duration-500
+              hover:scale-110
+              hover:rotate-12
+            "
+          />
+          <span className="text-lg sm:text-xl font-bold">WorkConnect</span>
         </Link>
 
+        {/* ---------- Hamburger Menu Button ---------- */}
+        <button
+          className="sm:hidden p-2 rounded-md hover:bg-blue-500 focus:outline-none focus:ring"
+          onClick={() => setMenuOpen(!menuOpen)}
+        >
+          <svg
+            className="w-6 h-6"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            {menuOpen ? (
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="2"
+                d="M6 18L18 6M6 6l12 12"
+              />
+            ) : (
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="2"
+                d="M4 6h16M4 12h16M4 18h16"
+              />
+            )}
+          </svg>
+        </button>
+
         {/* ---------- Navbar Links ---------- */}
-        <nav className="space-x-4">
-          <Link to="/" className="hover:underline">Home</Link>
-          <Link to="/jobs" className="hover:underline">Browse Jobs</Link>
-          <Link to="/about" className="hover:underline">About</Link>
-          <Link to="/contact" className="hover:underline">Contact</Link>
-          <Link to="/login" className="hover:underline">Login</Link>
-          <Link to="/register" className="hover:underline">Register</Link>
+        <nav
+          className={`
+           flex-col sm:flex-row sm:flex
+    w-full sm:w-auto
+    bg-blue-600 sm:bg-transparent
+    transition-all duration-300
+    ${menuOpen ? "flex" : "hidden"}
+    sm:space-x-4
+    text-center
+
+          `}
+        >
+          <Link to="/" className="block px-4 py-2 hover:underline">Home</Link>
+          <Link to="/jobs" className="block px-4 py-2 hover:underline">Browse Jobs</Link>
+          <Link to="/about" className="block px-4 py-2 hover:underline">About</Link>
+          <Link to="/contact" className="block px-4 py-2 hover:underline">Contact</Link>
+          <Link to="/login" className="block px-4 py-2 hover:underline">Login</Link>
+          <Link to="/register" className="block px-4 py-2 hover:underline">Register</Link>
         </nav>
       </header>
 
