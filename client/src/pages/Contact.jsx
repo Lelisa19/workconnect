@@ -25,10 +25,10 @@ export default function Contact() {
         <div>
           <h2 className="text-2xl font-semibold mb-4">Contact Information</h2>
           <p className="flex items-center mb-2">
-            <FaEnvelope className="mr-2" /> Email: <a href="mailto:owner@workconnect.com" className="text-blue-600 hover:underline">owner@workconnect.com</a>
+            <FaEnvelope className="mr-2" /> Email: <a href="mailto:owner@workconnect.com" className="text-blue-600 hover:underline">lalootam@gmail.com</a>
           </p>
           <p className="flex items-center mb-2">
-            <FaPhone className="mr-2" /> Phone: <a href="tel:+251912345678" className="text-blue-600 hover:underline">+251 912 345 678</a>
+            <FaPhone className="mr-2" /> Phone: <a href="tel:+251912345678" className="text-blue-600 hover:underline">+251919932689</a>
           </p>
 
           <h3 className="text-xl font-semibold mt-4 mb-2">Follow Us</h3>
