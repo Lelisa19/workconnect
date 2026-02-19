@@ -36,74 +36,66 @@ export default function Landing() {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-br from-blue-50 to-indigo-100">
-      {/* HEADER */}
-      
-      {/* MAIN */}
-      <main className="flex-grow flex flex-col items-center justify-center px-4">
-        <h2 className="text-4xl font-bold text-gray-800 mb-10"></h2>
-<div className="
-  grid grid-cols-1 sm:grid-cols-2 gap-8 max-w-4xl w-full
-  bg-black/30
-  backdrop-blur-lg
-  border border-white/10
-  rounded-2xl
-  p-6
-  shadow-2xl
-">
-  {roles.map((item) => (
-    <div
-      key={item.role}
-      onClick={() => navigate(item.path)}
-      className="
-        cursor-pointer
-        bg-black/40
-        backdrop-blur-md
-        rounded-2xl
-        p-8
-        text-center
-        shadow-lg
-        hover:shadow-2xl
-        hover:-translate-y-2
-        transition-all
-        duration-300
-        flex
-        flex-col
-        items-center
-        gap-5
-        border border-white/10
-        text-white
-      "
-    >
-      <div className="
-        bg-blue-500/20
-        text-blue-400
-        p-5
-        rounded-full
-      ">
-        {item.icon}
-      </div>
+    <div className="min-h-screen flex flex-col bg-white">
+  <main className="flex-grow flex flex-col items-center justify-center px-4">
 
-      <h3 className="text-2xl font-semibold">
-        {item.title}
-      </h3>
+    <div className="
+      grid grid-cols-1 sm:grid-cols-2 gap-8 max-w-4xl w-full
+      bg-gray-100
+      border border-gray-200
+      rounded-2xl
+      p-6
+      shadow-lg
+    ">
+      {roles.map((item) => (
+        <div
+          key={item.role}
+          onClick={() => navigate(item.path)}
+          className="
+            cursor-pointer
+            bg-gray-900
+            rounded-2xl
+            p-8
+            text-center
+            shadow-md
+            hover:shadow-xl
+            hover:-translate-y-2
+            transition-all
+            duration-300
+            flex
+            flex-col
+            items-center
+            gap-5
+            border border-gray-800
+            text-yellow-400
+          "
+        >
+          <div className="
+            bg-yellow-400/10
+            text-yellow-400
+            p-5
+            rounded-full
+          ">
+            {item.icon}
+          </div>
 
-      <p className="text-gray-400 text-sm max-w-xs">
-        {item.desc}
-      </p>
+          <h3 className="text-2xl font-semibold">
+            {item.title}
+          </h3>
 
-      <span className="mt-2 text-blue-400 font-medium">
-        Continue →
-      </span>
+          <p className="text-yellow-300/70 text-sm max-w-xs">
+            {item.desc}
+          </p>
+
+          <span className="mt-2 text-yellow-400 font-medium">
+            Continue →
+          </span>
+        </div>
+      ))}
     </div>
-  ))}
+
+  </main>
 </div>
 
-
-      </main>
-
-              <h2 className="text-4xl font-bold text-gray-800 mb-10"></h2>
-
-    </div>
   );
 }
