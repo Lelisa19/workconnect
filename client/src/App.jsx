@@ -15,110 +15,149 @@ import NonSkilledWorkerDashboard from "./components/dashboard/NonSkilledWorkerDa
 
 import BrowseJobs from "./pages/BrowseJobs";
 import ChatPage from "./pages/ChatPage";
+import Logout from "./pages/Logout";
+import Notifications from "./pages/Notifications"
+import Settings from "./pages/Settings";
 
 function App() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    <div className="flex flex-col min-h-screen">
+    <div className="flex flex-col min-h-screen bg-gradient-to-br from-gray-50 via-white to-blue-50">
 
-      {/* ---------- Header / Logo ---------- */}
-      <header className="bg-blue-600 text-white p-4 flex items-center justify-between shadow-md">
-        <Link to="/" className="flex items-center gap-2">
-          <img
-            src="/logo.jpg"
-            alt="Logo"
-            className="
-              w-12 h-12 sm:w-16 sm:h-16
-              rounded-full
-              object-cover object-top
-              border-2 border-gray-300
-              shadow-lg
-              transition-transform
-              duration-500
-              hover:scale-110
-              hover:rotate-12
-            "
-          />
-          <span className="text-lg sm:text-xl font-bold">WorkConnect</span>
-        </Link>
+      {/* ================= HEADER ================= */}
+      <header className="bg-blue-600 text-white shadow-md">
+        <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
 
-        {/* ---------- Hamburger Menu Button ---------- */}
-        <button
-          className="sm:hidden p-2 rounded-md hover:bg-blue-500 focus:outline-none focus:ring"
-          onClick={() => setMenuOpen(!menuOpen)}
-        >
-          <svg
-            className="w-6 h-6"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-            xmlns="http://www.w3.org/2000/svg"
+          {/* Logo */}
+          <Link to="/" className="flex items-center gap-3">
+            <img
+              src="/logo.jpg"
+              alt="Logo"
+              className="w-10 h-10 rounded-full object-cover border border-white/30"
+            />
+            <span className="text-lg font-semibold tracking-wide">
+              WorkConnect
+            </span>
+          </Link>
+
+          {/* Desktop Navigation */}
+          <nav className="hidden sm:flex items-center gap-6 text-sm">
+            <Link to="/" className="hover:text-blue-200 transition">Home</Link>
+            <Link to="/jobs" className="hover:text-blue-200 transition">Browse Jobs</Link>
+            <Link to="/chat" className="hover:text-blue-200 transition">Chat</Link>
+            <Link to="/about" className="hover:text-blue-200 transition">About</Link>
+            <Link to="/contact" className="hover:text-blue-200 transition">Contact</Link>
+          </nav>
+
+          {/* Right Controls */}
+          <div className="hidden sm:flex items-center gap-4">
+
+            {/* Notifications */}
+            <Link
+  to="/notifications"
+  className="relative hover:text-blue-200 transition"
+>
+  🔔
+  <span className="absolute -top-1 -right-1 bg-red-500 text-xs w-4 h-4 flex items-center justify-center rounded-full">
+    2
+  </span>
+</Link>
+
+            <Link to="/login" className="text-sm hover:text-blue-200 transition">
+              Login
+            </Link>
+
+           <Link
+  to="/register"
+  className="block !bg-transparent !text-white"
+  style={{ backgroundColor: "transparent" }}
+>
+  Register
+</Link>
+
+            {/* Profile / Settings */}
+            <div className="relative group">
+              <div className="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center cursor-pointer">
+                👤
+              </div>
+
+              <div className="
+                absolute right-0 mt-2 w-44
+                bg-white text-gray-700
+                rounded-lg shadow-lg
+                opacity-0 group-hover:opacity-100
+                transition-all duration-200
+                pointer-events-none group-hover:pointer-events-auto
+              ">
+                <Link to="/dashboard" className="block px-4 py-2 hover:bg-gray-50">
+                  Profile
+                </Link>
+                <Link to="/settings" className="block px-4 py-2 hover:bg-gray-50">
+                  Settings
+                </Link>
+                
+                <Link to="/logout" className="block px-4 py-2 hover:bg-gray-50 text-red-500">
+                  Logout
+                </Link>
+              </div>
+            </div>
+          </div>
+
+          {/* Mobile Menu Button */}
+          <button
+            className="sm:hidden text-2xl"
+            onClick={() => setMenuOpen(!menuOpen)}
           >
-            {menuOpen ? (
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M6 18L18 6M6 6l12 12"
-              />
-            ) : (
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M4 6h16M4 12h16M4 18h16"
-              />
-            )}
-          </svg>
-        </button>
+            ☰
+          </button>
+        </div>
 
-        {/* ---------- Navbar Links ---------- */}
-        <nav
-          className={`
-           flex-col sm:flex-row sm:flex
-    w-full sm:w-auto
-    bg-blue-600 sm:bg-transparent
-    transition-all duration-300
-    ${menuOpen ? "flex" : "hidden"}
-    sm:space-x-4
-    text-center
-
-          `}
-        >
-          <Link to="/" className="block px-4 py-2 hover:underline">Home</Link>
-          <Link to="/jobs" className="block px-4 py-2 hover:underline">Browse Jobs</Link>
-          <Link to="/about" className="block px-4 py-2 hover:underline">About</Link>
-          <Link to="/contact" className="block px-4 py-2 hover:underline">Contact</Link>
-          <Link to="/login" className="block px-4 py-2 hover:underline">Login</Link>
-          <Link to="/register" className="block px-4 py-2 hover:underline">Register</Link>
-        </nav>
+        {/* Mobile Menu */}
+        {menuOpen && (
+          <div className="sm:hidden bg-blue-600 px-4 pb-3 space-y-2 text-sm">
+  <Link to="/" className="block text-white/90 hover:text-white">Home</Link>
+  <Link to="/jobs" className="block text-white/90 hover:text-white">Browse Jobs</Link>
+  <Link to="/chat" className="block text-white/90 hover:text-white">Chat</Link>
+  <Link to="/about" className="block text-white/90 hover:text-white">About</Link>
+  <Link to="/contact" className="block text-white/90 hover:text-white">Contact</Link>
+  <Link to="/login" className="block text-white/90 hover:text-white">Login</Link>
+<Link
+  to="/register"
+  className="block !bg-transparent !text-white"
+  style={{ backgroundColor: "transparent" }}
+>
+  Register
+</Link></div>
+        )}
       </header>
 
-      {/* ---------- Main Content ---------- */}
+      {/* ================= MAIN ================= */}
       <main className="flex-1">
         <Routes>
-          <Route path="/" element={<Landing />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
+  <Route path="/" element={<Landing />} />
+  <Route path="/login" element={<Login />} />
+  <Route path="/register" element={<Register />} />
+  <Route path="/notifications" element={<Notifications />} />
+  <Route path="/settings" element={<Settings />} />
+  <Route path="/logout" element={<Logout />} />
 
-          {/* Dashboard parent route */}
-          <Route path="/dashboard" element={<Dashboard />}>
-            <Route path="admin" element={<AdminDashboard />} />
-            <Route path="employer" element={<EmployerDashboard />} />
-            <Route path="skilled" element={<SkilledWorkerDashboard />} />
-            <Route path="nonskilled" element={<NonSkilledWorkerDashboard />} />
-          </Route>
+  <Route path="/dashboard" element={<Dashboard />}>
+    <Route path="admin" element={<AdminDashboard />} />
+    <Route path="employer" element={<EmployerDashboard />} />
+    <Route path="skilled" element={<SkilledWorkerDashboard />} />
+    <Route path="nonskilled" element={<NonSkilledWorkerDashboard />} />
+  </Route>
 
-          <Route path="/jobs" element={<BrowseJobs />} />
-          <Route path="/chat" element={<ChatPage />} />
-          <Route path="/about" element={<About />} />
-          <Route path="/contact" element={<Contact />} />
-        </Routes>
+  <Route path="/jobs" element={<BrowseJobs />} />
+  <Route path="/chat" element={<ChatPage />} />
+  <Route path="/about" element={<About />} />
+  <Route path="/contact" element={<Contact />} />
+</Routes>
       </main>
 
-      {/* ---------- Footer ---------- */}
-      <footer className="bg-blue-700 text-white p-4 text-center mt-auto">
+      {/* ================= FOOTER ================= */}
+      <footer className="bg-blue-700 text-white text-sm py-4 text-center">
         © {new Date().getFullYear()} WorkConnect. All rights reserved.
       </footer>
     </div>
