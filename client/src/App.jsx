@@ -34,7 +34,7 @@ function App() {
             <img
               src="/logo.jpg"
               alt="Logo"
-              className="w-10 h-10 rounded-full object-cover border border-white/30"
+              className="w-10 h-10 rounded-full object-cover object-top border border-white/30"
             />
             <span className="text-lg font-semibold tracking-wide">
               WorkConnect
