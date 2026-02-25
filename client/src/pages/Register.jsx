@@ -7,7 +7,7 @@ export default function Register() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
-  // Get role & email from URL (Landing or Login redirect)
+  // URL params for role & email (optional)
   const urlRole = searchParams.get("role") || "skilled";
   const urlEmail = searchParams.get("email") || "";
 
@@ -17,80 +17,53 @@ export default function Register() {
   const [name, setName] = useState("");
   const [skills, setSkills] = useState("");
   const [company, setCompany] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  // Sync role & email if URL changes
   useEffect(() => {
     if (urlRole) setRole(urlRole);
     if (urlEmail) setEmail(urlEmail);
   }, [urlRole, urlEmail]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    setLoading(true);
 
-    const users = JSON.parse(localStorage.getItem("workconnect_users")) || [];
-
-    if (users.find((u) => u.email === email)) {
-      alert("User already registered");
-      return;
-    }
-
-    // Create new user
-    const newUser = {
-      role,
+    const userData = {
+      name: role === "employer" ? company : name,
       email,
       password,
-      name: role === "employer" ? company : name,
+      role,
       skills: role === "skilled" ? skills.split(",").map((s) => s.trim()) : [],
     };
 
-    users.push(newUser);
-    localStorage.setItem("workconnect_users", JSON.stringify(users));
+    try {
+      const res = await fetch("http://localhost:5000/api/auth/register", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(userData),
+      });
 
-    // Save default profile by role
-    if (role === "skilled") {
-      localStorage.setItem(
-        `wc_skilled_profile_${email}`,
-        JSON.stringify({
-          name,
-          email,
-          skills: newUser.skills,
-          avatar: null,
-          availability: "Open to work",
-          title: "",
-          experience: 0,
-        })
-      );
-    } else if (role === "nonskilled") {
-      localStorage.setItem(
-        `wc_nonskilled_profile_${email}`,
-        JSON.stringify({
-          name,
-          email,
-          avatar: null,
-          availability: "Available",
-          radius: "Local",
-          phone: "",
-        })
-      );
-    } else if (role === "employer") {
-      localStorage.setItem(
-        `wc_employer_profile_${email}`,
-        JSON.stringify({
-          name: company,
-          email,
-          industry: "",
-          location: "",
-          desc: "",
-          logo: null,
-        })
-      );
+      const data = await res.json();
+
+      if (!res.ok) {
+        alert(data.message || "Registration failed");
+        setLoading(false);
+        return;
+      }
+
+      // ✅ Login immediately
+      login(data);
+
+      // ✅ Navigate to dashboard
+      navigate(`/dashboard/${role}`);
+    } catch (error) {
+      console.error("Registration error:", error);
+      alert("Something went wrong. Check console.");
+    } finally {
+      setLoading(false);
     }
-
-    // ✅ Login immediately
-    login(newUser);
-
-    // ✅ Navigate to the correct dashboard by role
-    navigate(`/dashboard/${role}`);
   };
 
   return (
@@ -150,8 +123,9 @@ export default function Register() {
         <button
           type="submit"
           className="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold mb-3"
+          disabled={loading}
         >
-          Register
+          {loading ? "Registering..." : "Register"}
         </button>
 
         {/* Login redirect */}
