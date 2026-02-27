@@ -1,11 +1,39 @@
 import mongoose from "mongoose";
 
 const userSchema = new mongoose.Schema({
-  name: { type: String, required: true },
-  email: { type: String, required: true, unique: true },
-  password: { type: String, required: true },
-  role: { type: String, enum: ["admin","employer","skilled","nonskilled"], default: "nonskilled" }
+  role: {
+    type: String,
+    enum: ["skilled", "nonskilled", "employer"],
+    required: true,
+  },
+  email: {
+    type: String,
+    required: true,
+    unique: true,
+  },
+  password: {
+    type: String,
+    required: true,
+  },
+
+  // Common
+  name: String,
+
+  // Skilled
+  skills: [String],
+  title: String,
+  experience: Number,
+  availability: String,
+
+  // Non-skilled
+  radius: String,
+  phone: String,
+
+  // Employer
+  industry: String,
+  location: String,
+  desc: String,
+  logo: String,
 }, { timestamps: true });
 
-const User = mongoose.model("User", userSchema);
-export default User;
+export default mongoose.model("User", userSchema);

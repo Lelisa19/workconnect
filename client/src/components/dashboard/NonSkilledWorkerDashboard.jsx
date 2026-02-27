@@ -2,7 +2,7 @@ import React, { useState, useEffect, useContext } from "react";
 import { FaUserCircle } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import { AuthContext } from "../../context/AuthContext";
-import { load, save, loadAllUsers, loadAllJobs } from "../../utils/storage";
+import axios from "axios";
 
 export default function NonSkilledWorkerDashboard() {
   const { user } = useContext(AuthContext);
@@ -13,100 +13,106 @@ export default function NonSkilledWorkerDashboard() {
   const [previewEmployer, setPreviewEmployer] = useState(null);
 
   // ---------- Profile ----------
-  const [profile, setProfile] = useState(() =>
-    load(`wc_nonskilled_profile_${userEmail}`, {
-      name: user?.name || "",
-      email: user?.email || "",
-      avatar: null,
-      availability: "Available",
-      radius: "Local",
-      phone: "",
-    })
-  );
+  const [profile, setProfile] = useState({
+    name: user?.name || "",
+    email: user?.email || "",
+    avatar: null,
+    availability: "Available",
+    radius: "Local",
+    phone: "",
+    skills: [],
+    experience: "",
+  });
   const [editing, setEditing] = useState(false);
 
   // ---------- Jobs ----------
   const [availableJobs, setAvailableJobs] = useState([]);
-  const [acceptedJobs, setAcceptedJobs] = useState(() =>
-    load(`wc_nonskilled_jobs_${userEmail}`, [])
-  );
+  const [acceptedJobs, setAcceptedJobs] = useState([]);
 
   // ---------- Employers ----------
   const [availableEmployers, setAvailableEmployers] = useState([]);
-  const [employerRequests, setEmployerRequests] = useState(() =>
-    load(`wc_employer_requests_${userEmail}`, [])
-  ); // Requests FROM employers
-  const [sentRequests, setSentRequests] = useState(() =>
-    load(`wc_sent_requests_${userEmail}`, [])
-  ); // Requests worker sent
+  const [employerRequests, setEmployerRequests] = useState([]);
+  const [sentRequests, setSentRequests] = useState([]);
 
-  // ---------- Load all employers and jobs ----------
+  // ---------- Fetch Dashboard Data ----------
   useEffect(() => {
-    const allJobs = loadAllJobs() || [];
-    setAvailableJobs(allJobs);
+    async function fetchData() {
+      try {
+        const jobsRes = await axios.get("/api/jobs");
+        setAvailableJobs(Array.isArray(jobsRes.data) ? jobsRes.data : []);
 
-    const allUsers = loadAllUsers() || [];
-    const employers = allUsers.filter(u => u.role === "employer" && u.email !== userEmail);
+        const usersRes = await axios.get("/api/users?role=employer");
+        const allUsers = Array.isArray(usersRes.data) ? usersRes.data : [];
+        setAvailableEmployers(allUsers.filter(u => u.email !== userEmail));
 
-    // Show all registered employers in Available Employers
-    setAvailableEmployers(employers);
+        const employerReqRes = await axios.get(`/api/requests?toEmail=${userEmail}&toRole=worker`);
+        setEmployerRequests(Array.isArray(employerReqRes.data) ? employerReqRes.data : []);
+
+        const sentReqRes = await axios.get(`/api/requests?fromEmail=${userEmail}&fromRole=worker`);
+        setSentRequests(Array.isArray(sentReqRes.data) ? sentReqRes.data : []);
+
+        const acceptedRes = await axios.get(`/api/jobs/accepted?workerEmail=${userEmail}`);
+        setAcceptedJobs(Array.isArray(acceptedRes.data) ? acceptedRes.data : []);
+      } catch (error) {
+        console.error("Failed to load dashboard data:", error);
+      }
+    }
+    fetchData();
   }, [userEmail]);
-
-  // ---------- Persist ----------
-  useEffect(() => save(`wc_nonskilled_profile_${userEmail}`, profile), [profile]);
-  useEffect(() => save(`wc_nonskilled_jobs_${userEmail}`, acceptedJobs), [acceptedJobs]);
-  useEffect(() => save(`wc_employer_requests_${userEmail}`, employerRequests), [employerRequests]);
-  useEffect(() => save(`wc_sent_requests_${userEmail}`, sentRequests), [sentRequests]);
 
   // ---------- Handlers ----------
   const toggleProfileEdit = () => setEditing(!editing);
 
-  const sendRequestForJob = (job) => {
-    const key = `wc_job_requests_${job.id}`;
-    const existing = load(key, []);
-    if (!existing.find(r => r.email === userEmail)) {
-      existing.push({
-        email: userEmail,
-        name: profile.name,
+  const sendRequestForJob = async (job) => {
+    try {
+      await axios.post(`/api/jobs/${job.id}/requests`, {
+        workerEmail: userEmail,
+        workerName: profile.name,
         phone: profile.phone,
         availability: profile.availability,
-        status: "Pending",
       });
-      save(key, existing);
-      setSentRequests([...sentRequests, job]);
+      setSentRequests(prev => [...prev, { jobId: job.id }]);
       alert(`Request sent to ${job.company}`);
+    } catch (err) {
+      console.error(err);
+      alert("Failed to send request.");
     }
   };
 
-  // ---------- Worker sends request to employer ----------
-  const sendRequestToEmployer = (employer) => {
-    // Check if already sent
-    if (!sentRequests.find(r => r.email === employer.email)) {
-      // Save request in employer dashboard
-      const key = `wc_employee_requests_${employer.email}`; // Employer stores incoming requests from workers
-      const existing = load(key, []);
-      if (!existing.find(w => w.email === userEmail)) {
-        existing.push({
-          email: userEmail,
-          name: profile.name,
-          phone: profile.phone,
-          availability: profile.availability,
-        });
-        save(key, existing);
-        setSentRequests([...sentRequests, employer]);
-        alert(`Request sent to ${employer.name}`);
-      }
+  const sendRequestToEmployer = async (employer) => {
+    try {
+      await axios.post("/api/requests", {
+        fromEmail: userEmail,
+        fromRole: "worker",
+        toEmail: employer.email,
+        toRole: "employer",
+        status: "pending",
+      });
+      setSentRequests(prev => [...prev, { email: employer.email }]);
+      alert(`Request sent to ${employer.name}`);
+    } catch (err) {
+      console.error(err);
+      alert("Failed to send request.");
     }
   };
 
-  // ---------- Worker receives requests from employers ----------
-  const acceptEmployerRequest = (employerRequest) => {
-    setEmployerRequests(prev => prev.filter(e => e.email !== employerRequest.email));
-    alert(`Accepted request from ${employerRequest.name}`);
+  const acceptEmployerRequest = async (req) => {
+    try {
+      await axios.patch(`/api/requests/${req.id}`, { status: "accepted" });
+      setEmployerRequests(prev => prev.filter(r => r.id !== req.id));
+      alert(`Accepted request from ${req.fromEmail}`);
+    } catch (err) {
+      console.error(err);
+    }
   };
 
-  const rejectEmployerRequest = (employerRequest) => {
-    setEmployerRequests(prev => prev.filter(e => e.email !== employerRequest.email));
+  const rejectEmployerRequest = async (req) => {
+    try {
+      await axios.patch(`/api/requests/${req.id}`, { status: "rejected" });
+      setEmployerRequests(prev => prev.filter(r => r.id !== req.id));
+    } catch (err) {
+      console.error(err);
+    }
   };
 
   const openChatWithEmployer = (employer) => {
@@ -118,81 +124,87 @@ export default function NonSkilledWorkerDashboard() {
 
   // ---------- Render ----------
   return (
-    <div className="min-h-screen p-6 bg-slate-50 space-y-6">
+    <div className="min-h-screen p-6 bg-gray-50 space-y-8">
 
-      {/* -------- Profile -------- */}
-      <div className="bg-gradient-to-br from-white to-blue-50 rounded-3xl shadow-xl p-8 flex flex-col items-center space-y-5 text-center relative overflow-hidden">
-        <div className="absolute top-0 left-0 w-full h-1/3 bg-gradient-to-r from-blue-200 to-indigo-300 opacity-20 rounded-t-3xl pointer-events-none"></div>
-
-        <div className="w-32 h-32 rounded-full bg-gray-200 shadow-lg flex items-center justify-center overflow-hidden ring-4 ring-blue-200">
-          {profile.avatar ? <img src={profile.avatar} className="w-full h-full object-cover" /> : <FaUserCircle className="text-gray-400 text-7xl" />}
+      {/* ---------- Profile ---------- */}
+      <div className="relative bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 rounded-3xl shadow-xl text-center py-10 px-6">
+        {/* Avatar */}
+        <div className="relative w-36 h-36 mx-auto rounded-full bg-gray-200 shadow-lg ring-4 ring-white overflow-hidden">
+          {profile.avatar ? <img src={profile.avatar} className="w-full h-full object-cover" /> : <FaUserCircle className="text-white text-8xl" />}
+          <label className="absolute bottom-2 right-2 bg-white text-indigo-600 rounded-full p-2 cursor-pointer hover:scale-110 transition">
+            <input
+              type="file"
+              className="hidden"
+              onChange={e => {
+                const f = e.target.files[0]; if (!f) return;
+                const r = new FileReader();
+                r.onload = () => setProfile({ ...profile, avatar: r.result });
+                r.readAsDataURL(f);
+              }}
+            />
+            📷
+          </label>
         </div>
 
-        <label className="text-sm text-blue-700 font-medium cursor-pointer hover:underline transition">
-          Upload photo
-          <input
-            type="file"
-            className="hidden"
-            onChange={e => {
-              const f = e.target.files[0]; if (!f) return;
-              const r = new FileReader();
-              r.onload = () => setProfile({ ...profile, avatar: r.result });
-              r.readAsDataURL(f);
-            }}
-          />
-        </label>
+        <h1 className="mt-4 text-3xl font-bold text-white">{profile.name || user?.name}</h1>
+        <p className="text-indigo-200">{profile.email || user?.email}</p>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full max-w-md">
-          {[
-            { placeholder: "Full Name", value: profile.name, key: "name" },
-            { placeholder: "Email", value: profile.email, readOnly: true, key: "email" },
-            { placeholder: "Phone", value: profile.phone, key: "phone" },
-            { placeholder: "Availability", value: profile.availability, key: "availability", isSelect: true, options: ["Available", "Busy", "Away"] },
-            { placeholder: "Radius", value: profile.radius, key: "radius", isSelect: true, options: ["Local", "Regional", "National"] },
-          ].map(field => field.isSelect ? (
-            <select
-              key={field.key}
-              value={field.value}
-              disabled={!editing}
-              onChange={e => setProfile({ ...profile, [field.key]: e.target.value })}
-              className="rounded-xl px-4 py-2 shadow-inner focus:ring-2 focus:ring-blue-300 focus:outline-none transition bg-white"
-            >
-              {field.options.map(opt => <option key={opt} value={opt}>{opt}</option>)}
-            </select>
-          ) : (
-            <input
-              key={field.key}
-              placeholder={field.placeholder}
-              value={field.value}
-              readOnly={field.readOnly || !editing}
-              disabled={!editing && !field.readOnly}
-              onChange={e => setProfile({ ...profile, [field.key]: e.target.value })}
-              className={`rounded-xl px-4 py-2 shadow-inner focus:ring-2 focus:ring-blue-300 focus:outline-none transition placeholder-gray-400 ${field.readOnly ? "bg-gray-100 cursor-not-allowed" : "bg-white"}`}
-            />
-          ))}
+        <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4 max-w-xl mx-auto">
+          <input
+            placeholder="Phone"
+            value={profile.phone}
+            readOnly={!editing}
+            onChange={e => setProfile({ ...profile, phone: e.target.value })}
+            className="rounded-xl px-4 py-2 bg-white placeholder-gray-400 focus:ring-2 focus:ring-indigo-300"
+          />
+          <select
+            value={profile.availability}
+            disabled={!editing}
+            onChange={e => setProfile({ ...profile, availability: e.target.value })}
+            className="rounded-xl px-4 py-2 bg-white focus:ring-2 focus:ring-indigo-300"
+          >
+            {["Available","Busy","Away"].map(opt => <option key={opt} value={opt}>{opt}</option>)}
+          </select>
+          <select
+            value={profile.radius}
+            disabled={!editing}
+            onChange={e => setProfile({ ...profile, radius: e.target.value })}
+            className="rounded-xl px-4 py-2 bg-white focus:ring-2 focus:ring-indigo-300"
+          >
+            {["Local","Regional","National"].map(opt => <option key={opt} value={opt}>{opt}</option>)}
+          </select>
+          <input
+            placeholder="Experience"
+            value={profile.experience}
+            readOnly={!editing}
+            onChange={e => setProfile({ ...profile, experience: e.target.value })}
+            className="rounded-xl px-4 py-2 bg-white placeholder-gray-400 focus:ring-2 focus:ring-indigo-300"
+          />
         </div>
 
         <button
-          className="mt-4 bg-gradient-to-r from-blue-500 to-indigo-600 text-white px-8 py-3 rounded-full font-semibold shadow-lg hover:scale-105 hover:shadow-xl transition-transform duration-300"
+          className="mt-6 bg-white text-indigo-600 font-semibold px-10 py-3 rounded-full shadow-lg hover:scale-105 transition"
           onClick={toggleProfileEdit}
         >
           {editing ? "Save Profile" : "Edit Profile"}
         </button>
       </div>
 
-      {/* -------- Employer Requests (Incoming) -------- */}
+      {/* ---------- Employer Requests ---------- */}
       <div className="bg-white p-6 rounded-xl shadow">
-        <h2 className="text-xl font-semibold mb-3">Requests from Employers</h2>
+        <h2 className="text-xl font-semibold mb-4">Requests from Employers</h2>
         {employerRequests.length === 0 ? <p>No requests from employers.</p> :
           employerRequests.map(emp => (
-            <div key={emp.email} className="border rounded-lg p-4 mb-3 shadow bg-gray-50">
-              <div className="flex items-center gap-3 mb-2">
-                <div className="w-12 h-12 rounded-full overflow-hidden bg-gray-200">
-                  {emp.avatar ? <img src={emp.avatar} className="w-full h-full object-cover"/> : <FaUserCircle className="w-full h-full text-gray-400"/>}
+            <div key={emp.id} className="border rounded-lg p-4 mb-3 shadow flex flex-col md:flex-row justify-between items-center gap-2 bg-gray-50">
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 rounded-full bg-gray-200 overflow-hidden">
+                  {emp.avatar ? <img src={emp.avatar} className="w-full h-full object-cover" /> : <FaUserCircle className="w-full h-full text-gray-400" />}
                 </div>
-                <h3 className="font-semibold">{emp.name}</h3>
+                <div>
+                  <h3 className="font-semibold">{emp.name}</h3>
+                  <p className="text-sm text-gray-500">{emp.industry} • {emp.location}</p>
+                </div>
               </div>
-              <p className="text-sm text-gray-500 mb-2">{emp.industry} • {emp.location}</p>
               <div className="flex gap-2">
                 <button className="bg-green-600 text-white px-3 py-1 rounded" onClick={() => acceptEmployerRequest(emp)}>Accept</button>
                 <button className="bg-red-600 text-white px-3 py-1 rounded" onClick={() => rejectEmployerRequest(emp)}>Reject</button>
@@ -203,42 +215,20 @@ export default function NonSkilledWorkerDashboard() {
         }
       </div>
 
-      {/* -------- Available Employers, Jobs, Accepted Jobs -------- */}
+      {/* ---------- Jobs & Employers ---------- */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {/* Available Employers */}
-        <div className="bg-white p-6 rounded-xl shadow">
-          <h2 className="text-xl font-semibold mb-3">Available Employers</h2>
-          {availableEmployers.length === 0 ? <p>No available employers.</p> :
-            availableEmployers.map(emp => (
-              <div key={emp.email} className="border rounded-lg p-4 mb-3 shadow bg-gray-50">
-                <div className="flex items-center gap-3 mb-2">
-                  <div className="w-12 h-12 rounded-full overflow-hidden bg-gray-200">
-                    {emp.avatar ? <img src={emp.avatar} className="w-full h-full object-cover"/> : <FaUserCircle className="w-full h-full text-gray-400"/>}
-                  </div>
-                  <h3 className="font-semibold">{emp.name}</h3>
-                </div>
-                <p className="text-sm text-gray-500 mb-2">{emp.industry} • {emp.location}</p>
-                <div className="flex gap-2">
-                  <button className="bg-blue-600 text-white px-3 py-1 rounded" onClick={() => sendRequestToEmployer(emp)}>Send Request</button>
-                  <button className="bg-blue-400 text-white px-3 py-1 rounded" onClick={() => openChatWithEmployer(emp)}>Chat</button>
-                  <button className="bg-gray-600 text-white px-3 py-1 rounded" onClick={() => viewProfile(emp)}>View Profile</button>
-                </div>
-              </div>
-            ))
-          }
-        </div>
 
         {/* Available Jobs */}
         <div className="bg-white p-6 rounded-xl shadow">
-          <h2 className="text-xl font-semibold mb-3">Available Jobs</h2>
+          <h2 className="text-xl font-semibold mb-4">Available Jobs</h2>
           {availableJobs.length === 0 ? <p>No available jobs.</p> :
             availableJobs.map(job => (
               <div key={job.id} className="border rounded-lg p-4 mb-3 shadow bg-gray-50">
                 <p className="font-semibold">{job.title}</p>
-                <p className="text-sm">{job.company} • {job.location} • {job.salary}</p>
+                <p className="text-sm text-gray-500">{job.company} • {job.location} • {job.salary}</p>
                 <div className="flex gap-2 mt-2">
                   <button className="bg-green-600 text-white px-3 py-1 rounded" onClick={() => sendRequestForJob(job)}>Send Request</button>
-                  <button className="bg-blue-600 text-white px-3 py-1 rounded" onClick={() => openChatWithEmployer({name: job.company, email: job.companyEmail})}>Chat</button>
+                  <button className="bg-blue-600 text-white px-3 py-1 rounded" onClick={() => openChatWithEmployer({ name: job.company, email: job.companyEmail })}>Chat</button>
                 </div>
               </div>
             ))
@@ -247,25 +237,49 @@ export default function NonSkilledWorkerDashboard() {
 
         {/* Accepted Jobs */}
         <div className="bg-white p-6 rounded-xl shadow">
-          <h2 className="text-xl font-semibold mb-3">Accepted Jobs</h2>
+          <h2 className="text-xl font-semibold mb-4">Accepted Jobs</h2>
           {acceptedJobs.length === 0 ? <p>No accepted jobs.</p> :
             acceptedJobs.map(job => (
-              <div key={job.id} className="border rounded-lg p-4 mb-3 shadow bg-gray-50 flex justify-between items-center">
+              <div key={job.id} className="border rounded-lg p-4 mb-3 shadow flex justify-between items-center bg-gray-50">
                 <p className="font-semibold">{job.title}</p>
                 <span className="text-green-700 px-2 py-1 bg-green-100 rounded-full">{job.status}</span>
               </div>
             ))
           }
         </div>
+
+        {/* Available Employers */}
+        <div className="bg-white p-6 rounded-xl shadow">
+          <h2 className="text-xl font-semibold mb-4">Available Employers</h2>
+          {availableEmployers.length === 0 ? <p>No available employers.</p> :
+            availableEmployers.map(emp => (
+              <div key={emp.email} className="border rounded-lg p-4 mb-3 shadow flex flex-col md:flex-row justify-between items-center gap-2 bg-gray-50">
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 rounded-full bg-gray-200 overflow-hidden">
+                    {emp.avatar ? <img src={emp.avatar} className="w-full h-full object-cover" /> : <FaUserCircle className="w-full h-full text-gray-400" />}
+                  </div>
+                  <div>
+                    <h3 className="font-semibold">{emp.name}</h3>
+                    <p className="text-sm text-gray-500">{emp.industry} • {emp.location}</p>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <button className="bg-blue-600 text-white px-3 py-1 rounded" onClick={() => sendRequestToEmployer(emp)}>Send Request</button>
+                  <button className="bg-blue-400 text-white px-3 py-1 rounded" onClick={() => openChatWithEmployer(emp)}>Chat</button>
+                  <button className="bg-gray-600 text-white px-3 py-1 rounded" onClick={() => viewProfile(emp)}>View</button>
+                </div>
+              </div>
+            ))
+          }
+        </div>
       </div>
 
-      {/* -------- Preview Employer Modal (unchanged) -------- */}
+      {/* ---------- Preview Employer Modal ---------- */}
       {previewEmployer && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-2xl shadow-lg max-w-md w-full relative overflow-hidden">
             <button className="absolute top-3 right-3 text-gray-500 hover:text-gray-700" onClick={() => setPreviewEmployer(null)}>✕</button>
-
-            <div className="bg-blue-100 p-6 flex flex-col items-center">
+            <div className="bg-indigo-100 p-6 flex flex-col items-center">
               <div className="w-32 h-32 rounded-full bg-gray-200 overflow-hidden border-4 border-white shadow-md relative">
                 {previewEmployer.avatar ? <img src={previewEmployer.avatar} alt={previewEmployer.name} className="w-full h-full object-cover" /> : <FaUserCircle className="absolute inset-0 w-full h-full text-gray-400" />}
               </div>
@@ -273,8 +287,7 @@ export default function NonSkilledWorkerDashboard() {
               <p className="text-gray-600">{previewEmployer.role || "Employer"}</p>
               <p className="text-gray-500 text-sm">{previewEmployer.location || "Location N/A"}</p>
             </div>
-
-            <div className="p-6 space-y-3">
+            <div className="p-6 space-y-2">
               <p><strong>Email:</strong> {previewEmployer.email}</p>
               <p><strong>Phone:</strong> {previewEmployer.phone || "N/A"}</p>
               {previewEmployer.industry && <p><strong>Industry:</strong> {previewEmployer.industry}</p>}
@@ -289,6 +302,7 @@ export default function NonSkilledWorkerDashboard() {
           </div>
         </div>
       )}
+
     </div>
   );
 }

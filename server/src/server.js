@@ -1,40 +1,45 @@
-// src/server.js
 import express from "express";
 import http from "http";
 import { Server } from "socket.io";
 import cors from "cors";
+import mongoose from "mongoose";
+import bodyParser from "body-parser";
 
-// Create Express app
+// Import routes
+import employerRoutes from "./routes/employerRoutes.js";
+import workerRoutes from "./routes/workerRoutes.js";
+import authRoutes from "./routes/auth.js";
+
+
+
 const app = express();
 
-// Enable CORS so your React app can connect
+// Enable CORS
 app.use(cors({
-  origin: "http://localhost:5173", // Replace with your React dev URL
-  methods: ["GET", "POST"]
+  origin: "http://localhost:5173",
+  methods: ["GET", "POST", "PUT", "DELETE"]
 }));
 
-// Parse JSON requests
-app.use(express.json());
+app.use(bodyParser.json());
 
 // Create HTTP server
 const server = http.createServer(app);
 
-// Attach Socket.IO to server
+// Socket.IO setup
 const io = new Server(server, {
   cors: {
-    origin: "http://localhost:5173", // Same as above
+    origin: "http://localhost:5173",
     methods: ["GET", "POST"]
   }
 });
 
-// Listen for Socket.IO connections
+// Socket.IO connection
 io.on("connection", (socket) => {
   console.log("User connected:", socket.id);
 
-  // Example event: receive message from client
+  // Listen for messages
   socket.on("message", (data) => {
     console.log("Message received:", data);
-    // Broadcast message to all clients
     io.emit("message", data);
   });
 
@@ -43,8 +48,20 @@ io.on("connection", (socket) => {
   });
 });
 
+// MongoDB connection
+mongoose.connect("mongodb://127.0.0.1:27017/workconnect", {
+  useNewUrlParser: true,
+  useUnifiedTopology: true
+})
+.then(() => console.log("MongoDB connected"))
+.catch(err => console.error(err));
+
+// Routes
+app.use("/api/employer", employerRoutes);
+app.use("/api/worker", workerRoutes);
+app.use("/api/auth", authRoutes);
 // Start server
 const PORT = 5000;
-server.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
-});
+server.listen(PORT, () => console.log(`Server running on http://localhost:${PORT}`));
+
+export { io }; // Export for use in frontend or other modules
