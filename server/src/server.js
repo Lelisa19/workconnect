@@ -1,25 +1,50 @@
+// src/server.js
 import express from "express";
-import dotenv from "dotenv";
-import mongoose from "mongoose";
+import http from "http";
+import { Server } from "socket.io";
 import cors from "cors";
 
-import authRoutes from "./routes/auth.js";
-
-dotenv.config();
-
+// Create Express app
 const app = express();
-const PORT = process.env.PORT || 5000;
 
-app.use(cors({ origin: "http://localhost:5173" })); // allow React frontend
+// Enable CORS so your React app can connect
+app.use(cors({
+  origin: "http://localhost:5173", // Replace with your React dev URL
+  methods: ["GET", "POST"]
+}));
+
+// Parse JSON requests
 app.use(express.json());
 
-app.use("/api/auth", authRoutes);
+// Create HTTP server
+const server = http.createServer(app);
 
-mongoose
-  .connect(process.env.MONGO_URI)
-  .then(() => console.log("MongoDB connected"))
-  .catch((err) => console.error("MongoDB connection error:", err));
+// Attach Socket.IO to server
+const io = new Server(server, {
+  cors: {
+    origin: "http://localhost:5173", // Same as above
+    methods: ["GET", "POST"]
+  }
+});
 
-app.get("/", (req, res) => res.send("WorkConnect API Running"));
+// Listen for Socket.IO connections
+io.on("connection", (socket) => {
+  console.log("User connected:", socket.id);
 
-app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+  // Example event: receive message from client
+  socket.on("message", (data) => {
+    console.log("Message received:", data);
+    // Broadcast message to all clients
+    io.emit("message", data);
+  });
+
+  socket.on("disconnect", () => {
+    console.log("User disconnected:", socket.id);
+  });
+});
+
+// Start server
+const PORT = 5000;
+server.listen(PORT, () => {
+  console.log(`Server running on http://localhost:${PORT}`);
+});
