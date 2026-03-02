@@ -1,12 +1,14 @@
-import React from "react";
-import JobCard from "./JobCard";
+import { useJobs } from "../context/JobContext";
 
-export default function JobList({ jobs }) {
+const JobListPage = () => {
+  const { jobs, loading } = useJobs();
+
+  if (loading) return <p>Loading jobs...</p>;
   return (
     <div>
       {jobs.map((job) => (
-        <JobCard key={job.id} job={job} />
+        <p key={job.id}>{job.title}</p>
       ))}
     </div>
   );
-}
+};

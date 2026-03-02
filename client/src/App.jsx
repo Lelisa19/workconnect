@@ -1,23 +1,31 @@
 import { useState } from "react";
 import { Routes, Route, Link } from "react-router-dom";
 
+// Pages
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import Dashboard from "./pages/Dashboard";
+import ProfilePage from "./pages/ProfilePage";
 import About from "./pages/About";
 import Contact from "./pages/Contact";
+import BrowseJobs from "./pages/BrowseJobs";
+import ChatPage from "./pages/ChatPage";
+import Logout from "./pages/Logout";
+import Notifications from "./pages/Notifications";
+import Settings from "./pages/Settings";
 
+// Dashboards
 import AdminDashboard from "./components/dashboard/AdminDashboard";
 import EmployerDashboard from "./components/dashboard/EmployerDashboard";
 import SkilledWorkerDashboard from "./components/dashboard/SkilledWorkerDashboard";
 import NonSkilledWorkerDashboard from "./components/dashboard/NonSkilledWorkerDashboard";
 
-import BrowseJobs from "./pages/BrowseJobs";
-import ChatPage from "./pages/ChatPage";
-import Logout from "./pages/Logout";
-import Notifications from "./pages/Notifications"
-import Settings from "./pages/Settings";
+// Components
+import NotificationBell from "./components/common/NotificationBell";
+
+// Assets
+import logo from "./assets/logo.jpg";
 
 function App() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -31,14 +39,8 @@ function App() {
 
           {/* Logo */}
           <Link to="/" className="flex items-center gap-3">
-            <img
-              src="/logo.jpg"
-              alt="Logo"
-              className="w-10 h-10 rounded-full object-cover object-top border border-white/30"
-            />
-            <span className="text-lg font-semibold tracking-wide">
-              WorkConnect
-            </span>
+            <img src={logo} alt="Logo" className="w-10 h-10 rounded-full object-cover object-top border border-white/30" />
+            <span className="text-lg font-semibold tracking-wide">WorkConnect</span>
           </Link>
 
           {/* Desktop Navigation */}
@@ -52,31 +54,16 @@ function App() {
 
           {/* Right Controls */}
           <div className="hidden sm:flex items-center gap-4">
-
             {/* Notifications */}
-            <Link
-  to="/notifications"
-  className="relative hover:text-blue-200 transition"
->
-  🔔
-  <span className="absolute -top-1 -right-1 bg-red-500 text-xs w-4 h-4 flex items-center justify-center rounded-full">
-    2
-  </span>
-</Link>
-
-            <Link to="/login" className="text-sm hover:text-blue-200 transition">
-              Login
+            <Link to="/notifications" className="relative hover:text-blue-200 transition">
+              <NotificationBell />
             </Link>
 
-           <Link
-  to="/register"
-  className="block !bg-transparent !text-white"
-  style={{ backgroundColor: "transparent" }}
->
-  Register
-</Link>
+            {/* Auth Links */}
+            <Link to="/login" className="text-sm hover:text-blue-200 transition">Login</Link>
+            <Link to="/register" className="text-sm hover:text-blue-200 transition">Register</Link>
 
-            {/* Profile / Settings */}
+            {/* Profile Menu */}
             <div className="relative group">
               <div className="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center cursor-pointer">
                 👤
@@ -90,16 +77,9 @@ function App() {
                 transition-all duration-200
                 pointer-events-none group-hover:pointer-events-auto
               ">
-                <Link to="/dashboard" className="block px-4 py-2 hover:bg-gray-50">
-                  Profile
-                </Link>
-                <Link to="/settings" className="block px-4 py-2 hover:bg-gray-50">
-                  Settings
-                </Link>
-                
-                <Link to="/logout" className="block px-4 py-2 hover:bg-gray-50 text-red-500">
-                  Logout
-                </Link>
+                <Link to="/dashboard/profile" className="block px-4 py-2 hover:bg-gray-50">Profile</Link>
+                <Link to="/settings" className="block px-4 py-2 hover:bg-gray-50">Settings</Link>
+                <Link to="/logout" className="block px-4 py-2 hover:bg-gray-50 text-red-500">Logout</Link>
               </div>
             </div>
           </div>
@@ -108,6 +88,7 @@ function App() {
           <button
             className="sm:hidden text-2xl"
             onClick={() => setMenuOpen(!menuOpen)}
+            aria-label="Toggle menu"
           >
             ☰
           </button>
@@ -116,44 +97,41 @@ function App() {
         {/* Mobile Menu */}
         {menuOpen && (
           <div className="sm:hidden bg-blue-600 px-4 pb-3 space-y-2 text-sm">
-  <Link to="/" className="block text-white/90 hover:text-white">Home</Link>
-  <Link to="/jobs" className="block text-white/90 hover:text-white">Browse Jobs</Link>
-  <Link to="/chat" className="block text-white/90 hover:text-white">Chat</Link>
-  <Link to="/about" className="block text-white/90 hover:text-white">About</Link>
-  <Link to="/contact" className="block text-white/90 hover:text-white">Contact</Link>
-  <Link to="/login" className="block text-white/90 hover:text-white">Login</Link>
-<Link
-  to="/register"
-  className="block !bg-transparent !text-white"
-  style={{ backgroundColor: "transparent" }}
->
-  Register
-</Link></div>
+            <Link to="/" className="block text-white/90 hover:text-white">Home</Link>
+            <Link to="/jobs" className="block text-white/90 hover:text-white">Browse Jobs</Link>
+            <Link to="/chat" className="block text-white/90 hover:text-white">Chat</Link>
+            <Link to="/about" className="block text-white/90 hover:text-white">About</Link>
+            <Link to="/contact" className="block text-white/90 hover:text-white">Contact</Link>
+            <Link to="/login" className="block text-white/90 hover:text-white">Login</Link>
+            <Link to="/register" className="block text-white/90 hover:text-white">Register</Link>
+          </div>
         )}
       </header>
 
       {/* ================= MAIN ================= */}
       <main className="flex-1">
         <Routes>
-  <Route path="/" element={<Landing />} />
-  <Route path="/login" element={<Login />} />
-  <Route path="/register" element={<Register />} />
-  <Route path="/notifications" element={<Notifications />} />
-  <Route path="/settings" element={<Settings />} />
-  <Route path="/logout" element={<Logout />} />
+          <Route path="/" element={<Landing />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="/notifications" element={<Notifications />} />
+          <Route path="/settings" element={<Settings />} />
+          <Route path="/logout" element={<Logout />} />
 
-  <Route path="/dashboard" element={<Dashboard />}>
-    <Route path="admin" element={<AdminDashboard />} />
-    <Route path="employer" element={<EmployerDashboard />} />
-    <Route path="skilled" element={<SkilledWorkerDashboard />} />
-    <Route path="nonskilled" element={<NonSkilledWorkerDashboard />} />
-  </Route>
+          {/* Dashboard with nested routes */}
+          <Route path="/dashboard" element={<Dashboard />}>
+            <Route path="admin" element={<AdminDashboard />} />
+            <Route path="employer" element={<EmployerDashboard />} />
+            <Route path="skilled" element={<SkilledWorkerDashboard />} />
+            <Route path="nonskilled" element={<NonSkilledWorkerDashboard />} />
+            <Route path="profile" element={<ProfilePage />} /> {/* added profile */}
+          </Route>
 
-  <Route path="/jobs" element={<BrowseJobs />} />
-  <Route path="/chat" element={<ChatPage />} />
-  <Route path="/about" element={<About />} />
-  <Route path="/contact" element={<Contact />} />
-</Routes>
+          <Route path="/jobs" element={<BrowseJobs />} />
+          <Route path="/chat" element={<ChatPage />} />
+          <Route path="/about" element={<About />} />
+          <Route path="/contact" element={<Contact />} />
+        </Routes>
       </main>
 
       {/* ================= FOOTER ================= */}

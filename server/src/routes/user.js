@@ -1,16 +1,76 @@
-// server/routes/user.js
-const express = require("express");
-const router = express.Router();
-const User = require("../models/User");
+import express from "express";
+import User from "../models/user.js";
+import { protect } from "../middleware/authMiddleware.js"; // ✅ named import
+import { restrictTo } from "../middleware/roleMiddleware.js"; // adjust if your function is named differently
 
-router.post("/register", async (req, res) => {
+const router = express.Router();
+
+// =====================
+// GET current user profile
+// =====================
+router.get("/profile", protect, async (req, res) => {
   try {
-    const newUser = new User(req.body);
-    await newUser.save();
-    res.status(201).send("User registered successfully");
+    const user = await User.findById(req.user.id).select("-password");
+    if (!user) return res.status(404).json({ message: "User not found" });
+    res.json(user);
   } catch (err) {
-    res.status(400).send(err.message);
+    res.status(500).json({ message: err.message });
   }
 });
 
-module.exports = router;
+// =====================
+// UPDATE current user profile
+// =====================
+router.put("/profile", protect, async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id);
+    if (!user) return res.status(404).json({ message: "User not found" });
+
+    const { name, phone, skills, company } = req.body;
+    if (name) user.name = name;
+    if (phone) user.phone = phone;
+    if (skills) user.skills = skills;
+    if (company) user.company = company;
+
+    await user.save();
+    res.json(user);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
+// =====================
+// GET any user by ID (admin or employer access maybe)
+// =====================
+router.get("/:id", protect, restrictTo(["admin", "employer"]), async (req, res) => {
+  try {
+    const user = await User.findById(req.params.id).select("-password");
+    if (!user) return res.status(404).json({ message: "User not found" });
+    res.json(user);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
+// =====================
+// UPDATE any user by ID (admin or employer)
+// =====================
+router.put("/:id", protect, restrictTo(["admin", "employer"]), async (req, res) => {
+  try {
+    const user = await User.findById(req.params.id);
+    if (!user) return res.status(404).json({ message: "User not found" });
+
+    const { name, phone, skills, company } = req.body;
+    if (name) user.name = name;
+    if (phone) user.phone = phone;
+    if (skills) user.skills = skills;
+    if (company) user.company = company;
+
+    await user.save();
+    res.json(user);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
+export default router;

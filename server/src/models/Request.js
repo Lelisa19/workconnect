@@ -1,22 +1,12 @@
-// models/Request.js
 import mongoose from "mongoose";
 
-const requestSchema = new mongoose.Schema({
-  employerId: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: "User",
+const requestSchema = new mongoose.Schema(
+  {
+    job: { type: mongoose.Schema.Types.ObjectId, ref: "Job" },
+    worker: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    status: { type: String, enum: ["pending", "approved", "rejected"], default: "pending" },
   },
-  workerId: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: "User",
-  },
-  type: {
-    type: String, // "worker_to_employer" OR "employer_to_worker"
-  },
-  status: {
-    type: String,
-    default: "pending", // accepted, rejected
-  }
-}, { timestamps: true });
+  { timestamps: true }
+);
 
 export default mongoose.model("Request", requestSchema);

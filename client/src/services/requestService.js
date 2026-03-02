@@ -1,11 +1,14 @@
-export const getRequests = (email) => {
-  return JSON.parse(localStorage.getItem(`wc_requests_${email}`) || "[]");
+// client/src/services/requestService.js
+
+export const getRequests = () => {
+  return JSON.parse(localStorage.getItem("requests") || "[]");
 };
 
-export const sendRequest = (email, targetEmail) => {
-  const requests = getRequests(email);
-  if (!requests.includes(targetEmail)) {
-    requests.push(targetEmail);
-    localStorage.setItem(`wc_requests_${email}`, JSON.stringify(requests));
-  }
+export const addRequest = (request) => {
+  const requests = getRequests();
+  requests.push(request);
+  localStorage.setItem("requests", JSON.stringify(requests));
+  return request;
 };
+
+export default { getRequests, addRequest };

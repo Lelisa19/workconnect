@@ -127,69 +127,100 @@ export default function NonSkilledWorkerDashboard() {
     <div className="min-h-screen p-6 bg-gray-50 space-y-8">
 
       {/* ---------- Profile ---------- */}
-      <div className="relative bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 rounded-3xl shadow-xl text-center py-10 px-6">
-        {/* Avatar */}
-        <div className="relative w-36 h-36 mx-auto rounded-full bg-gray-200 shadow-lg ring-4 ring-white overflow-hidden">
-          {profile.avatar ? <img src={profile.avatar} className="w-full h-full object-cover" /> : <FaUserCircle className="text-white text-8xl" />}
-          <label className="absolute bottom-2 right-2 bg-white text-indigo-600 rounded-full p-2 cursor-pointer hover:scale-110 transition">
-            <input
-              type="file"
-              className="hidden"
-              onChange={e => {
-                const f = e.target.files[0]; if (!f) return;
-                const r = new FileReader();
-                r.onload = () => setProfile({ ...profile, avatar: r.result });
-                r.readAsDataURL(f);
-              }}
-            />
-            📷
-          </label>
-        </div>
-
-        <h1 className="mt-4 text-3xl font-bold text-white">{profile.name || user?.name}</h1>
-        <p className="text-indigo-200">{profile.email || user?.email}</p>
-
-        <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4 max-w-xl mx-auto">
-          <input
-            placeholder="Phone"
-            value={profile.phone}
-            readOnly={!editing}
-            onChange={e => setProfile({ ...profile, phone: e.target.value })}
-            className="rounded-xl px-4 py-2 bg-white placeholder-gray-400 focus:ring-2 focus:ring-indigo-300"
+     <div className="min-h-screen bg-gradient-to-br from-slate-100 via-gray-200 to-zinc-300 py-10 flex justify-center">
+  <div className="w-full max-w-4xl bg-white/80 backdrop-blur-xl rounded-3xl shadow-2xl overflow-hidden border border-white/40">
+    
+    {/* Header Gradient */}
+    <div className="relative h-48 bg-gradient-to-r from-emerald-400 via-teal-500 to-cyan-600 rounded-t-3xl"></div>
+    
+    {/* Avatar & Profile Info */}
+    <div className="relative flex flex-col items-center -mt-20 px-6">
+      
+      {/* Avatar */}
+      <div className="relative w-36 h-36 rounded-full border-4 border-white shadow-xl overflow-hidden bg-gray-200">
+        {profile.avatar 
+          ? <img src={profile.avatar} alt="Avatar" className="w-full h-full object-cover" /> 
+          : <FaUserCircle className="text-gray-400 text-8xl w-full h-full" />}
+        
+        <label className={`absolute bottom-2 right-2 bg-black/70 text-white p-2 rounded-full cursor-pointer hover:scale-110 transition transform ${editing ? "block" : "hidden"}`} title="Change profile picture">
+          <input 
+            type="file" 
+            className="hidden" 
+            accept="image/*" 
+            onChange={e => {
+              const file = e.target.files[0];
+              if (!file) return;
+              const reader = new FileReader();
+              reader.onload = () => setProfile({ ...profile, avatar: reader.result });
+              reader.readAsDataURL(file);
+            }} 
           />
-          <select
-            value={profile.availability}
-            disabled={!editing}
-            onChange={e => setProfile({ ...profile, availability: e.target.value })}
-            className="rounded-xl px-4 py-2 bg-white focus:ring-2 focus:ring-indigo-300"
-          >
-            {["Available","Busy","Away"].map(opt => <option key={opt} value={opt}>{opt}</option>)}
-          </select>
-          <select
-            value={profile.radius}
-            disabled={!editing}
-            onChange={e => setProfile({ ...profile, radius: e.target.value })}
-            className="rounded-xl px-4 py-2 bg-white focus:ring-2 focus:ring-indigo-300"
-          >
-            {["Local","Regional","National"].map(opt => <option key={opt} value={opt}>{opt}</option>)}
-          </select>
-          <input
-            placeholder="Experience"
-            value={profile.experience}
-            readOnly={!editing}
-            onChange={e => setProfile({ ...profile, experience: e.target.value })}
-            className="rounded-xl px-4 py-2 bg-white placeholder-gray-400 focus:ring-2 focus:ring-indigo-300"
-          />
-        </div>
-
-        <button
-          className="mt-6 bg-white text-indigo-600 font-semibold px-10 py-3 rounded-full shadow-lg hover:scale-105 transition"
-          onClick={toggleProfileEdit}
-        >
-          {editing ? "Save Profile" : "Edit Profile"}
-        </button>
+          📷
+        </label>
       </div>
 
+      {/* Name & Email */}
+      <h1 className="mt-4 text-3xl font-bold text-gray-800 text-center">{profile.name || user?.name || "Full Name"}</h1>
+      <p className="text-gray-600 text-center mt-1">{profile.email || user?.email || "Email Address"}</p>
+
+      {/* Editable Info Grid */}
+      <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4 w-full max-w-xl">
+        <input
+          placeholder="Phone"
+          value={profile.phone || ""}
+          readOnly={!editing}
+          onChange={e => setProfile({ ...profile, phone: e.target.value })}
+          className="rounded-xl px-4 py-3 shadow-inner focus:ring-2 focus:ring-blue-300 focus:outline-none transition bg-white"
+        />
+        <input
+          placeholder="Job Title"
+          value={profile.title || ""}
+          readOnly={!editing}
+          onChange={e => setProfile({ ...profile, title: e.target.value })}
+          className="rounded-xl px-4 py-3 shadow-inner focus:ring-2 focus:ring-blue-300 focus:outline-none transition bg-white"
+        />
+        
+        <select
+          value={profile.availability}
+          disabled={!editing}
+          onChange={e => setProfile({ ...profile, availability: e.target.value })}
+          className="rounded-xl px-4 py-3 shadow-inner focus:ring-2 focus:ring-blue-300 focus:outline-none transition bg-white"
+        >
+          {["Available", "Busy", "Away"].map(opt => <option key={opt} value={opt}>{opt}</option>)}
+        </select>
+        <select
+          value={profile.radius}
+          disabled={!editing}
+          onChange={e => setProfile({ ...profile, radius: e.target.value })}
+          className="rounded-xl px-4 py-3 shadow-inner focus:ring-2 focus:ring-blue-300 focus:outline-none transition bg-white"
+        >
+          {["Local", "Regional", "National"].map(opt => <option key={opt} value={opt}>{opt}</option>)}
+        </select>
+
+      </div>
+
+      {/* About Me */}
+      <div className="w-full mt-6">
+        <h3 className="font-semibold text-lg mb-3 text-gray-700">About Me</h3>
+        <textarea
+          placeholder="Write about your experience..."
+          value={profile.desc || ""}
+          readOnly={!editing}
+          onChange={e => setProfile({ ...profile, desc: e.target.value })}
+          className="w-full rounded-2xl p-4 bg-white/80 border border-gray-300 focus:ring-2 focus:ring-blue-300 focus:outline-none transition"
+        />
+      </div>
+
+      {/* Edit / Save Button */}
+      <button
+        className="mt-6 mb-10 bg-gradient-to-r from-blue-500 to-indigo-600 text-white px-10 py-3 rounded-full font-semibold shadow-lg hover:scale-105 hover:shadow-xl transition duration-300"
+        onClick={toggleProfileEdit}
+      >
+        {editing ? "Save Profile" : "Edit Profile"}
+      </button>
+    </div>
+  </div>
+</div>
       {/* ---------- Employer Requests ---------- */}
       <div className="bg-white p-6 rounded-xl shadow">
         <h2 className="text-xl font-semibold mb-4">Requests from Employers</h2>

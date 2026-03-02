@@ -1,15 +1,19 @@
-import React from "react";                  // ✅ Import React
-import ReactDOM from "react-dom/client";    // ✅ Only once
-import { BrowserRouter } from "react-router-dom";
-import App from "./App";
-import { AuthProvider } from "./context/AuthContext";
+import React from "react";
+import ReactDOM from "react-dom/client";
+import App from "./App.jsx";
 import "./index.css";
-
+import { BrowserRouter } from "react-router-dom";
+import { JobsProvider } from "./context/JobsContext.jsx";import { NotificationProvider } from "./context/NotificationContext.jsx";
+import { AuthProvider } from "./context/AuthContext.jsx";
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <BrowserRouter>
       <AuthProvider>
-        <App />
+        <NotificationProvider>
+          <JobsProvider>
+            <App />
+          </JobsProvider>
+        </NotificationProvider>
       </AuthProvider>
     </BrowserRouter>
   </React.StrictMode>

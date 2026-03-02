@@ -1,23 +1,20 @@
-import React, { useState, useEffect } from "react";
-import JobList from "../components/job/JobList";
-import { loadAllJobs } from "../utils/storage";
+import React from "react";
+import { useJobs } from "../context/JobsContext";import JobCard from "../components/job/JobCard"; // optional: display each job nicely
 
-export default function BrowseJobs() {
-  const [jobs, setJobs] = useState([]);
+const BrowseJobs = () => {
+  const { jobs, loading } = useJobs();
 
-  useEffect(() => {
-    const allJobs = loadAllJobs() || []; // load jobs saved by employers
-    setJobs(allJobs);
-  }, []);
+  if (loading) return <p>Loading jobs...</p>;
+
+  if (jobs.length === 0) return <p>No jobs found.</p>;
 
   return (
-    <div className="p-6 min-h-screen bg-slate-50">
-      <h1 className="text-3xl font-bold mb-4 text-center">Available Jobs</h1>
-      {jobs.length === 0 ? (
-        <p className="text-center text-gray-500">No jobs posted yet.</p>
-      ) : (
-        <JobList jobs={jobs} />
-      )}
+    <div className="p-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      {jobs.map((job) => (
+        <JobCard key={job.id} job={job} />
+      ))}
     </div>
   );
-}
+};
+
+export default BrowseJobs;
