@@ -8,7 +8,7 @@ const api = axios.create({
 
 // Optional: add auth token if using JWT in localStorage
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem("token");
+  const token = localStorage.getItem("workconnect_token");
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });

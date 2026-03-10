@@ -9,11 +9,12 @@ import connectDB from "./config/db.js";
 // Routes
 import authRoutes from "./routes/auth.js";
 import userRoutes from "./routes/user.js";
-import employerRoutes from "./routes/employerRoutes.js";
-import workerRoutes from "./routes/workerRoutes.js";
+import workerRoutes from "./routes/workers.js";
 import chatRoutes from "./routes/chat.js";
 import notificationRoutes from "./routes/notifications.js";
 import jobRoutes from "./routes/jobs.js";
+import workerRequestsRoutes from "./routes/workerRequests.js";
+import employerRoutes from "./routes/employer.js";
 
 // Load environment variables
 dotenv.config();
@@ -28,6 +29,7 @@ app.use(
   cors({
     origin: process.env.CLIENT_URL,
     methods: ["GET", "POST", "PUT", "DELETE"],
+    credentials: true,
   })
 );
 app.use(express.json());
@@ -40,6 +42,7 @@ const io = new Server(server, {
   cors: {
     origin: process.env.CLIENT_URL,
     methods: ["GET", "POST"],
+    credentials: true,
   },
 });
 
@@ -61,14 +64,15 @@ io.on("connection", (socket) => {
 });
 
 // API Routes
-app.use("/api/employer", employerRoutes);
-app.use("/api/worker", workerRoutes);
+app.use("/api/workers", workerRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/chat", chatRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/jobs", jobRoutes);
-// Start Server
+app.use("/api/worker-requests", workerRequestsRoutes);
+app.use("/api/employer", employerRoutes);
+
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () =>
   console.log(`🚀 Server running on http://localhost:${PORT}`)

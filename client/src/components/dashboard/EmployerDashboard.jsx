@@ -2,10 +2,10 @@ import React, { useEffect, useState, useContext } from "react";
 import { FaUserCircle } from "react-icons/fa";
 import { AuthContext } from "../../context/AuthContext";
 import { useNavigate } from "react-router-dom";
-import axios from "axios";
+import api from "../../services/api.js";
 
 export default function EmployerDashboard() {
-  const { user } = useContext(AuthContext);
+  const { user, token, selectedJobId } = useContext(AuthContext);
   const navigate = useNavigate();
   const userEmail = user?.email;
 
@@ -42,127 +42,172 @@ export default function EmployerDashboard() {
   // ---------------- Available Workers -----------------
   const [availableWorkers, setAvailableWorkers] = useState([]);
   const [workerSearch, setWorkerSearch] = useState("");
-
-  // ---------------- Preview Worker -----------------
   const [previewWorker, setPreviewWorker] = useState(null);
-
-  // ---------------- Fetch Data from Backend -----------------
+  // ---------------- Fetch Data -----------------
   useEffect(() => {
-    if (!userEmail) return;
+  if (!userEmail) return;
 
-    const fetchData = async () => {
+  const fetchData = async () => {
+    try {
+      console.log("Fetching worker requests for user:", userEmail);
+
+      const encodedEmail = encodeURIComponent(userEmail);
+
+      const profileRes = await api.get(`/employer/profile/${encodedEmail}`);
+      if (profileRes.data) setProfile(profileRes.data);
+
+      // load jobs posted by this employer
+      // load jobs posted by this employer
+      const jobsRes = await api.get(`/jobs?employerEmail=${encodedEmail}`);
+      setJobs(Array.isArray(jobsRes.data) ? jobsRes.data : []);
+
+      // fetch requests where this employer is the receiver
+      const reqRes = await api.get(`/worker-requests`);
+      console.log("reqRes.data:", reqRes.data);
+      const filtered = Array.isArray(reqRes.data)
+        ? reqRes.data.filter(r => r.type === "worker-to-employer")
+        : [];
+      console.log("filtered worker requests:", filtered);
+      setWorkerRequests(filtered);
+    } catch (error) {
+      console.error("Error fetching employer data:", error);
+    }
+  };
+
+  fetchData();
+}, [userEmail]);
+  // ---------------- Fetch Available Workers -----------------
+  useEffect(() => {
+    async function fetchWorkers() {
       try {
-        // 1️⃣ Profile
-        const profileRes = await axios.get(`/api/employer/profile/${userEmail}`);
-        if (profileRes.data) setProfile(profileRes.data);
-
-        // 2️⃣ Jobs
-        const jobsRes = await axios.get(`/api/employer/jobs/${userEmail}`);
-        setJobs(Array.isArray(jobsRes.data) ? jobsRes.data : []);
-
-        // 3️⃣ Worker Requests
-        const requestsRes = await axios.get(`/api/employer/requests/${userEmail}`);
-        const requests = Array.isArray(requestsRes.data) ? requestsRes.data : [];
-        setWorkerRequests(requests);
-
-        // 4️⃣ Available Workers
-        const usersRes = await axios.get("/api/users");
-        const allUsers = Array.isArray(usersRes.data) ? usersRes.data : [];
-        const workers = allUsers.filter(
-          u => (u.role === "skilled" || u.role === "nonskilled") &&
-               !requests.map(r => r.workerEmail).includes(u.email)
-        );
-        setAvailableWorkers(workers);
-
-      } catch (error) {
-        console.error(error);
+        const res = await api.get("/workers");
+        console.log("Workers fetched:", res.data);
+        setAvailableWorkers(res.data);
+      } catch (err) {
+        console.error("Error fetching workers:", err);
       }
-    };
+    }
+    fetchWorkers();
+  }, []);
 
-    fetchData();
-  }, [userEmail]);
+  // ---------------- Displayed Workers (with optional search) -----------------
+  const displayedWorkers = workerSearch
+    ? availableWorkers.filter(
+        (worker) =>
+          worker.name.toLowerCase().includes(workerSearch.toLowerCase()) ||
+          worker.role.toLowerCase().includes(workerSearch.toLowerCase())
+      )
+    : availableWorkers;
+
+  // ---------------- Group Workers by Category -----------------
+  const categories = ["Skilled", "Nonskilled"];
+  const workersByCategory = categories.map((cat) => ({
+    category: cat,
+    list: displayedWorkers.filter(
+      (w) => w.role.toLowerCase() === cat.toLowerCase()
+    ),
+  }));
 
   // ---------------- Handlers -----------------
-  const toggleProfileEdit = () => {
-    if (editingProfile) {
-      axios.put(`/api/employer/profile/${userEmail}`, profile)
-        .then(res => setProfile(res.data))
-        .catch(console.error);
+  const sendRequestToWorker = async (worker) => {
+  if (!token) {
+    alert("You are not logged in or your session expired.");
+    return;
+  }
+
+  try {
+    const body = { jobId: selectedJobId || null, type: "employer-to-worker" };
+    const res = await api.post(`/worker-requests/${worker._id}`, body);
+    console.log("Request sent successfully:", res.data);
+
+    // Remove worker from available list
+    setAvailableWorkers(prev => prev.filter(w => w._id !== worker._id));
+
+    alert("Request sent successfully!");
+
+  } catch (error) {
+    console.error("Error sending request:", error.response?.data || error.message);
+    alert(error.response?.data?.message || "Failed to send request.");
+  }
+};
+  const openChatWithWorker = (worker) => {
+    navigate("/chat", { state: { worker } });
+  };
+
+   const toggleProfileEdit = async () => {
+  if (editingProfile) {
+    // Save profile if currently editing
+    try {
+      const res = await api.put(`/employer/profile/${userEmail}`, profile);
+      setProfile(res.data); // update state with response from server
+    } catch (err) {
+      console.error("Error updating profile:", err);
+      return; // prevent toggling if update fails
     }
-    setEditingProfile(!editingProfile);
+  }
+
+  setEditingProfile(!editingProfile);
+};
+
+  const handleJobFormChange = (e) => {
+    setJobForm({ ...jobForm, [e.target.name]: e.target.value });
   };
 
-  const handleJobFormChange = e => setJobForm({ ...jobForm, [e.target.name]: e.target.value });
+  const addJob = async () => {
+    if (!jobForm.title || !jobForm.location) {
+      alert("Title and location required");
+      return;
+    }
 
-  const addJob = () => {
-    if (!jobForm.title || !jobForm.description) return alert("Fill title and description");
-    axios.post(`/api/employer/jobs/${userEmail}`, jobForm)
-      .then(res => {
-        setJobs(prev => [...prev, res.data]);
-        setJobForm({ title: "", description: "", category: "skilled", location: "", salary: "" });
-      })
-      .catch(console.error);
+    try {
+      const res = await api.post("/jobs", jobForm);
+      setJobs(prev => [...prev, res.data]);
+      setJobForm({ title: "", description: "", category: "skilled", location: "", salary: "" });
+    } catch (err) {
+      console.error("Failed to create job:", err.response?.data || err);
+      alert("Could not post job.");
+    }
   };
 
-  const editJob = index => {
+  const updateJob = () => {
+    const updatedJobs = [...jobs];
+    updatedJobs[editingJobIndex] = jobForm;
+    setJobs(updatedJobs);
+    setEditingJobIndex(null);
+    setJobForm({ title: "", description: "", category: "skilled", location: "", salary: "" });
+  };
+
+  const deleteJob = (index) => {
+    const updatedJobs = jobs.filter((_, idx) => idx !== index);
+    setJobs(updatedJobs);
+  };
+
+  const editJob = (index) => {
     setEditingJobIndex(index);
     setJobForm(jobs[index]);
   };
 
-  const updateJob = () => {
-    const jobToUpdate = { ...jobForm, id: jobs[editingJobIndex]._id };
-    axios.put(`/api/employer/jobs/${jobToUpdate._id}`, jobToUpdate)
-      .then(res => {
-        const updatedJobs = [...jobs];
-        updatedJobs[editingJobIndex] = res.data;
-        setJobs(updatedJobs);
-        setEditingJobIndex(null);
-        setJobForm({ title: "", description: "", category: "skilled", location: "", salary: "" });
-      })
-      .catch(console.error);
+  const acceptWorkerRequest = async (req) => {
+    try {
+      await api.put(`/worker-requests/${req._id}/accept`);
+      setWorkerRequests(prev => prev.filter(r => r._id !== req._id));
+      alert(`Accepted request from ${req.sender?.name || req.sender?.email}`);
+    } catch (err) {
+      console.error(err);
+    }
   };
 
-  const deleteJob = index => {
-    const jobId = jobs[index]._id;
-    axios.delete(`/api/employer/jobs/${jobId}`)
-      .then(() => setJobs(jobs.filter((_, i) => i !== index)))
-      .catch(console.error);
+  const rejectWorkerRequest = async (req) => {
+    try {
+      await api.put(`/worker-requests/${req._id}/reject`);
+      setWorkerRequests(prev => prev.filter(r => r._id !== req._id));
+      alert(`Rejected request from ${req.sender?.name || req.sender?.email}`);
+    } catch (err) {
+      console.error(err);
+    }
   };
 
-  const acceptWorkerRequest = worker => {
-    axios.post(`/api/employer/requests/accept`, { employerEmail: userEmail, workerEmail: worker.workerEmail })
-      .then(() => setWorkerRequests(prev => prev.filter(w => w.workerEmail !== worker.workerEmail)))
-      .catch(console.error);
-  };
-
-  const rejectWorkerRequest = worker => {
-    axios.post(`/api/employer/requests/reject`, { employerEmail: userEmail, workerEmail: worker.workerEmail })
-      .then(() => setWorkerRequests(prev => prev.filter(w => w.workerEmail !== worker.workerEmail)))
-      .catch(console.error);
-  };
-
-  const sendRequestToWorker = worker => {
-    axios.post(`/api/worker-requests/${worker.email}`, {
-      employerEmail: userEmail,
-      employerName: profile.name,
-      industry: profile.industry,
-      location: profile.location,
-      phone: profile.phone,
-    }).catch(console.error);
-  };
-
-  const openChatWithWorker = worker => navigate("/chat", { state: { worker } });
-
-  // ---------------- Filtered Workers -----------------
-  const filteredWorkers = availableWorkers.filter(worker =>
-    worker.name.toLowerCase().includes(workerSearch.toLowerCase()) ||
-    worker.role.toLowerCase().includes(workerSearch.toLowerCase())
-  );
-
-
-
-
-
+ 
 
 
   // ---------------- Render -----------------
@@ -344,94 +389,114 @@ export default function EmployerDashboard() {
   <h2 className="text-xl font-semibold mb-4">Worker Requests</h2>
   {workerRequests.length === 0 && <p className="text-gray-500">No worker requests.</p>}
   
-  {workerRequests.map(worker => (
-    <div
-      key={worker.id}
-      className="border rounded-lg p-4 shadow-md flex flex-col justify-between mb-3"
-    >
-      <div className="flex items-center gap-3 mb-3">
-        <div className="w-14 h-14 rounded-full overflow-hidden bg-gray-200 flex items-center justify-center">
-          {worker.avatar ? (
-            <img src={worker.avatar} className="w-full h-full object-cover" />
-          ) : (
-            <FaUserCircle className="text-gray-400 w-full h-full" />
-          )}
+  {workerRequests.map(req => {
+    const worker = req.sender || {};
+    return (
+      <div
+        key={req._id}
+        className="border rounded-lg p-4 shadow-md flex flex-col justify-between mb-3"
+      >
+        <div className="flex items-center gap-3 mb-3">
+          <div className="w-14 h-14 rounded-full overflow-hidden bg-gray-200 flex items-center justify-center">
+            {worker.avatar ? (
+              <img src={worker.avatar} className="w-full h-full object-cover" />
+            ) : (
+              <FaUserCircle className="text-gray-400 w-full h-full" />
+            )}
+          </div>
+          <div>
+            <h3 className="font-semibold">{worker.name}</h3>
+            <p className="text-sm text-gray-500">{worker.role} • {worker.email}</p>
+          </div>
         </div>
-        <div>
-          <h3 className="font-semibold">{worker.name}</h3>
-          <p className="text-sm text-gray-500">{worker.role} • {worker.fromEmail}</p>
+
+        <p className="text-sm text-gray-600 mb-3">
+          Phone: {worker.phone || "N/A"} <br />
+          Skills: {worker.skills?.join(", ") || "N/A"} <br />
+          Availability: {worker.availability || "N/A"}
+        </p>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            className="bg-green-600 text-white px-3 py-1 rounded"
+            onClick={() => acceptWorkerRequest(req)}
+          >
+            Accept
+          </button>
+          <button
+            className="bg-red-600 text-white px-3 py-1 rounded"
+            onClick={() => rejectWorkerRequest(req)}
+          >
+            Reject
+          </button>
+          <button
+            className="bg-blue-600 text-white px-3 py-1 rounded"
+            onClick={() => openChatWithWorker(worker)}
+          >
+            Chat
+          </button>
+          <button
+            className="bg-gray-300 text-gray-800 px-3 py-1 rounded"
+            onClick={() => setPreviewWorker(worker)}
+          >
+            View
+          </button>
         </div>
       </div>
-
-      <p className="text-sm text-gray-600 mb-3">
-        Phone: {worker.phone || "N/A"} <br />
-        Skills: {worker.skills?.join(", ") || "N/A"} <br />
-        Availability: {worker.availability || "N/A"}
-      </p>
-
-      <div className="flex flex-wrap gap-2">
-        <button
-          className="bg-green-600 text-white px-3 py-1 rounded"
-          onClick={() => acceptWorkerRequest(worker)}
-        >
-          Accept
-        </button>
-        <button
-          className="bg-red-600 text-white px-3 py-1 rounded"
-          onClick={() => rejectWorkerRequest(worker)}
-        >
-          Reject
-        </button>
-        <button
-          className="bg-blue-600 text-white px-3 py-1 rounded"
-          onClick={() => openChatWithWorker(worker)}
-        >
-          Chat
-        </button>
-        <button
-          className="bg-gray-300 text-gray-800 px-3 py-1 rounded"
-          onClick={() => setPreviewWorker(worker)}
-        >
-          View
-        </button>
-      </div>
-    </div>
-  ))}
+    );
+  })}
 </div>
-            {/* ---------------- Available Workers ---------------- */}
-      <div className="bg-white p-6 rounded-xl shadow">
-        <h2 className="text-xl font-semibold mb-3">Available Workers</h2>
-        <input
-          type="text"
-          placeholder="Search workers..."
-          value={workerSearch}
-          onChange={e => setWorkerSearch(e.target.value)}
-          className="w-full mb-4 px-4 py-2 rounded-xl shadow-inner border focus:outline-none focus:ring-2 focus:ring-blue-300"
-        />
-        {filteredWorkers.length === 0 ? (
-          <p>No available workers.</p>
-        ) : (
-          filteredWorkers.map(worker => (
-            <div key={worker.email} className="border rounded-lg p-4 mb-3 shadow bg-gray-50">
-              <div className="flex items-center gap-3 mb-2">
-                <div className="w-12 h-12 rounded-full overflow-hidden bg-gray-200">
-                  {worker.avatar ? (
-                    <img src={worker.avatar} className="w-full h-full object-cover" />
-                  ) : (
-                    <FaUserCircle className="w-full h-full text-gray-400" />
-                  )}
-                </div>
-                <h3 className="font-semibold">{worker.name}</h3>
+       {workersByCategory.map(({ category, list }) => (
+  <div key={category} className="mb-6">
+    <h3 className="font-semibold mb-2">{category} Workers</h3>
+    {list.length === 0 ? (
+      <p className="text-gray-500">No workers available.</p>
+    ) : (
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 max-h-[400px] overflow-y-auto">
+        {list.map((worker) => (
+          <div key={worker.email} className="border rounded-lg p-4 shadow bg-gray-50">
+            <div className="flex items-center gap-3 mb-2">
+              <div className="w-12 h-12 rounded-full overflow-hidden bg-gray-200">
+                {worker.avatar ? (
+                  <img src={worker.avatar} className="w-full h-full object-cover" />
+                ) : (
+                  <FaUserCircle className="w-full h-full text-gray-400" />
+                )}
               </div>
-              <p className="text-sm text-gray-500 mb-2">{worker.role} • {worker.email}</p>
-              <div className="flex gap-2">
-                <button className="bg-blue-600 text-white px-3 py-1 rounded" onClick={() => sendRequestToWorker(worker)}>Send Request</button>
-                <button className="bg-blue-400 text-white px-3 py-1 rounded" onClick={() => openChatWithWorker(worker)}>Chat</button>
-              </div>
+              <h4 className="font-semibold">{worker.name}</h4>
             </div>
-          ))
-        )}
+            <p className="text-sm text-gray-500 mb-2">
+              {worker.role} • {worker.email}
+            </p>
+          <div className="flex gap-2">
+  <button
+    className="bg-blue-600 text-white px-3 py-1 rounded"
+    onClick={() => sendRequestToWorker(worker)}
+  >
+    Send Request
+  </button>
+
+  <button
+    className="bg-blue-400 text-white px-3 py-1 rounded"
+    onClick={() => openChatWithWorker(worker)}
+  >
+    Chat
+  </button>
+
+  {/* VIEW button to preview worker profile */}
+  <button
+    className="bg-gray-300 text-gray-800 px-3 py-1 rounded"
+    onClick={() => setPreviewWorker(worker)}
+  >
+    View
+  </button>
+</div>
+          </div>
+        ))}
       </div>
+    )}
+  </div>
+))}
     
 
 

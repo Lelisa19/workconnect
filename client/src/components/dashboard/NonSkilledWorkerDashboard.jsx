@@ -2,7 +2,7 @@ import React, { useState, useEffect, useContext } from "react";
 import { FaUserCircle } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import { AuthContext } from "../../context/AuthContext";
-import axios from "axios";
+import api from "../../services/api";
 
 export default function NonSkilledWorkerDashboard() {
   const { user } = useContext(AuthContext);
@@ -38,20 +38,27 @@ export default function NonSkilledWorkerDashboard() {
   useEffect(() => {
     async function fetchData() {
       try {
-        const jobsRes = await axios.get("/api/jobs");
+        const jobsRes = await api.get("/jobs");
         setAvailableJobs(Array.isArray(jobsRes.data) ? jobsRes.data : []);
 
-        const usersRes = await axios.get("/api/users?role=employer");
-        const allUsers = Array.isArray(usersRes.data) ? usersRes.data : [];
-        setAvailableEmployers(allUsers.filter(u => u.email !== userEmail));
+       
+        // fetch requests where current user is receiver (worker)
+        const employerReqRes = await api.get(`/worker-requests`);
+        // only show those sent by employers
+        const employerReqs = Array.isArray(employerReqRes.data)
+          ? employerReqRes.data.filter(r => r.type === "employer-to-worker")
+          : [];
+        setEmployerRequests(employerReqs);
 
-        const employerReqRes = await axios.get(`/api/requests?toEmail=${userEmail}&toRole=worker`);
-        setEmployerRequests(Array.isArray(employerReqRes.data) ? employerReqRes.data : []);
+        // requests sent by this worker (could filter local state)
+        const sentReqRes = await api.get(`/worker-requests`);
+        const sentReqs = Array.isArray(sentReqRes.data)
+          ? sentReqRes.data.filter(r => r.sender.email === userEmail && r.type === "worker-to-employer")
+              .map(r => ({ email: r.receiver?.email || "" }))
+          : [];
+        setSentRequests(sentReqs);
 
-        const sentReqRes = await axios.get(`/api/requests?fromEmail=${userEmail}&fromRole=worker`);
-        setSentRequests(Array.isArray(sentReqRes.data) ? sentReqRes.data : []);
-
-        const acceptedRes = await axios.get(`/api/jobs/accepted?workerEmail=${userEmail}`);
+        const acceptedRes = await api.get(`/jobs/accepted?workerEmail=${userEmail}`);
         setAcceptedJobs(Array.isArray(acceptedRes.data) ? acceptedRes.data : []);
       } catch (error) {
         console.error("Failed to load dashboard data:", error);
@@ -59,13 +66,25 @@ export default function NonSkilledWorkerDashboard() {
     }
     fetchData();
   }, [userEmail]);
-
+useEffect(() => {
+  async function fetchEmployers() {
+    try {
+      const res = await api.get("/users?role=employer");
+      const employers = Array.isArray(res.data) ? res.data.filter(u => u.email !== userEmail) : [];
+      setAvailableEmployers(employers);
+      console.log("Employers fetched:", employers); // for debugging
+    } catch (err) {
+      console.error("Failed to fetch employers:", err);
+    }
+  }
+  fetchEmployers();
+}, [userEmail]);
   // ---------- Handlers ----------
   const toggleProfileEdit = () => setEditing(!editing);
 
   const sendRequestForJob = async (job) => {
     try {
-      await axios.post(`/api/jobs/${job.id}/requests`, {
+      await api.post(`/jobs/${job.id}/requests`, {
         workerEmail: userEmail,
         workerName: profile.name,
         phone: profile.phone,
@@ -80,27 +99,28 @@ export default function NonSkilledWorkerDashboard() {
   };
 
   const sendRequestToEmployer = async (employer) => {
+    // avoid sending twice
+    if (sentRequests.find(r => r.email === employer.email)) {
+      alert("You have already sent a request to this employer.");
+      return;
+    }
+
     try {
-      await axios.post("/api/requests", {
-        fromEmail: userEmail,
-        fromRole: "worker",
-        toEmail: employer.email,
-        toRole: "employer",
-        status: "pending",
-      });
+      const body = { jobId: null, type: "worker-to-employer" };
+      const res = await api.post(`/worker-requests/${employer._id}`, body);
       setSentRequests(prev => [...prev, { email: employer.email }]);
       alert(`Request sent to ${employer.name}`);
     } catch (err) {
-      console.error(err);
-      alert("Failed to send request.");
+      console.error("Error sending request:", err.response?.data || err.message || err);
+      alert(err.response?.data?.message || "Failed to send request.");
     }
   };
 
   const acceptEmployerRequest = async (req) => {
     try {
-      await axios.patch(`/api/requests/${req.id}`, { status: "accepted" });
-      setEmployerRequests(prev => prev.filter(r => r.id !== req.id));
-      alert(`Accepted request from ${req.fromEmail}`);
+      await api.put(`/worker-requests/${req._id}/accept`);
+      setEmployerRequests(prev => prev.filter(r => r._id !== req._id));
+      alert(`Accepted request from ${req.sender?.email || "employer"}`);
     } catch (err) {
       console.error(err);
     }
@@ -108,8 +128,8 @@ export default function NonSkilledWorkerDashboard() {
 
   const rejectEmployerRequest = async (req) => {
     try {
-      await axios.patch(`/api/requests/${req.id}`, { status: "rejected" });
-      setEmployerRequests(prev => prev.filter(r => r.id !== req.id));
+      await api.put(`/worker-requests/${req._id}/reject`);
+      setEmployerRequests(prev => prev.filter(r => r._id !== req._id));
     } catch (err) {
       console.error(err);
     }
@@ -221,87 +241,98 @@ export default function NonSkilledWorkerDashboard() {
     </div>
   </div>
 </div>
-      {/* ---------- Employer Requests ---------- */}
-      <div className="bg-white p-6 rounded-xl shadow">
-        <h2 className="text-xl font-semibold mb-4">Requests from Employers</h2>
-        {employerRequests.length === 0 ? <p>No requests from employers.</p> :
-          employerRequests.map(emp => (
-            <div key={emp.id} className="border rounded-lg p-4 mb-3 shadow flex flex-col md:flex-row justify-between items-center gap-2 bg-gray-50">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-full bg-gray-200 overflow-hidden">
-                  {emp.avatar ? <img src={emp.avatar} className="w-full h-full object-cover" /> : <FaUserCircle className="w-full h-full text-gray-400" />}
-                </div>
-                <div>
-                  <h3 className="font-semibold">{emp.name}</h3>
-                  <p className="text-sm text-gray-500">{emp.industry} • {emp.location}</p>
-                </div>
-              </div>
-              <div className="flex gap-2">
-                <button className="bg-green-600 text-white px-3 py-1 rounded" onClick={() => acceptEmployerRequest(emp)}>Accept</button>
-                <button className="bg-red-600 text-white px-3 py-1 rounded" onClick={() => rejectEmployerRequest(emp)}>Reject</button>
-                <button className="bg-blue-600 text-white px-3 py-1 rounded" onClick={() => openChatWithEmployer(emp)}>Chat</button>
-              </div>
-            </div>
-          ))
-        }
-      </div>
+      {/* ---------- All Cards ---------- */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 
-      {/* ---------- Jobs & Employers ---------- */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {/* Employer Requests */}
+        <div className="bg-white p-6 rounded-xl shadow">
+          <h2 className="text-xl font-semibold mb-4">Requests from Employers</h2>
+          <div className="max-h-96 overflow-y-auto">
+            {employerRequests.length === 0 ? (
+              <p>No requests from employers.</p>
+            ) : (
+              employerRequests.map(req => {
+                const emp = req.sender || {};
+                return (
+                  <div key={req._id} className="border rounded-lg p-4 mb-3 shadow flex flex-col md:flex-row justify-between items-center gap-2 bg-gray-50">
+                    <div onClick={() => viewProfile(emp)} className="flex items-center gap-3 cursor-pointer">
+                      <div className="w-12 h-12 rounded-full bg-gray-200 overflow-hidden">
+                        {emp.avatar ? <img src={emp.avatar} className="w-full h-full object-cover" /> : <FaUserCircle className="w-full h-full text-gray-400" />}
+                      </div>
+                      <div>
+                        <h3 className="font-semibold">{emp.name}</h3>
+                        <p className="text-sm text-gray-500">{emp.industry} • {emp.location}</p>
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                      <button className="bg-green-600 text-white px-3 py-1 rounded" onClick={() => acceptEmployerRequest(req)}>Accept</button>
+                      <button className="bg-red-600 text-white px-3 py-1 rounded" onClick={() => rejectEmployerRequest(req)}>Reject</button>
+                      <button className="bg-blue-600 text-white px-3 py-1 rounded" onClick={() => openChatWithEmployer(emp)}>Chat</button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
 
         {/* Available Jobs */}
         <div className="bg-white p-6 rounded-xl shadow">
           <h2 className="text-xl font-semibold mb-4">Available Jobs</h2>
-          {availableJobs.length === 0 ? <p>No available jobs.</p> :
-            availableJobs.map(job => (
-              <div key={job.id} className="border rounded-lg p-4 mb-3 shadow bg-gray-50">
-                <p className="font-semibold">{job.title}</p>
-                <p className="text-sm text-gray-500">{job.company} • {job.location} • {job.salary}</p>
-                <div className="flex gap-2 mt-2">
-                  <button className="bg-green-600 text-white px-3 py-1 rounded" onClick={() => sendRequestForJob(job)}>Send Request</button>
-                  <button className="bg-blue-600 text-white px-3 py-1 rounded" onClick={() => openChatWithEmployer({ name: job.company, email: job.companyEmail })}>Chat</button>
+          <div className="max-h-96 overflow-y-auto">
+            {availableJobs.length === 0 ? <p>No available jobs.</p> :
+              availableJobs.map(job => (
+                <div key={job.id} className="border rounded-lg p-4 mb-3 shadow bg-gray-50">
+                  <p className="font-semibold">{job.title}</p>
+                  <p className="text-sm text-gray-500">{job.company} • {job.location} • {job.salary}</p>
+                  <div className="flex gap-2 mt-2">
+                    <button className="bg-green-600 text-white px-3 py-1 rounded" onClick={() => sendRequestForJob(job)}>Send Request</button>
+                    <button className="bg-blue-600 text-white px-3 py-1 rounded" onClick={() => openChatWithEmployer({ name: job.company, email: job.companyEmail })}>Chat</button>
+                  </div>
                 </div>
-              </div>
-            ))
-          }
+              ))
+            }
+          </div>
         </div>
 
         {/* Accepted Jobs */}
         <div className="bg-white p-6 rounded-xl shadow">
           <h2 className="text-xl font-semibold mb-4">Accepted Jobs</h2>
-          {acceptedJobs.length === 0 ? <p>No accepted jobs.</p> :
-            acceptedJobs.map(job => (
-              <div key={job.id} className="border rounded-lg p-4 mb-3 shadow flex justify-between items-center bg-gray-50">
-                <p className="font-semibold">{job.title}</p>
-                <span className="text-green-700 px-2 py-1 bg-green-100 rounded-full">{job.status}</span>
-              </div>
-            ))
-          }
+          <div className="max-h-96 overflow-y-auto">
+            {acceptedJobs.length === 0 ? <p>No accepted jobs.</p> :
+              acceptedJobs.map(job => (
+                <div key={job.id} className="border rounded-lg p-4 mb-3 shadow flex justify-between items-center bg-gray-50">
+                  <p className="font-semibold">{job.title}</p>
+                  <span className="text-green-700 px-2 py-1 bg-green-100 rounded-full">{job.status}</span>
+                </div>
+              ))
+            }
+          </div>
         </div>
 
         {/* Available Employers */}
         <div className="bg-white p-6 rounded-xl shadow">
           <h2 className="text-xl font-semibold mb-4">Available Employers</h2>
-          {availableEmployers.length === 0 ? <p>No available employers.</p> :
-            availableEmployers.map(emp => (
-              <div key={emp.email} className="border rounded-lg p-4 mb-3 shadow flex flex-col md:flex-row justify-between items-center gap-2 bg-gray-50">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-full bg-gray-200 overflow-hidden">
+          <div className="max-h-96 overflow-y-auto">
+            {availableEmployers.length === 0 ? <p>No available employers.</p> :
+              availableEmployers.map(emp => (
+                <div key={emp.email} className="border rounded-lg p-4 mb-3 shadow bg-gray-50 flex flex-col items-center">
+                  <div className="w-16 h-16 rounded-full bg-gray-200 overflow-hidden mb-2">
                     {emp.avatar ? <img src={emp.avatar} className="w-full h-full object-cover" /> : <FaUserCircle className="w-full h-full text-gray-400" />}
                   </div>
-                  <div>
-                    <h3 className="font-semibold">{emp.name}</h3>
+                  <div className="text-center mb-2">
+                    <p className="font-semibold">{emp.name}</p>
                     <p className="text-sm text-gray-500">{emp.industry} • {emp.location}</p>
                   </div>
+                  <div className="flex gap-2 flex-wrap justify-center">
+                    <button className="bg-blue-600 text-white px-3 py-1 rounded" onClick={() => sendRequestToEmployer(emp)}>Send Request</button>
+                    <button className="bg-blue-400 text-white px-3 py-1 rounded" onClick={() => openChatWithEmployer(emp)}>Chat</button>
+                    <button className="bg-gray-600 text-white px-3 py-1 rounded" onClick={() => viewProfile(emp)}>View</button>
+                  </div>
                 </div>
-                <div className="flex gap-2">
-                  <button className="bg-blue-600 text-white px-3 py-1 rounded" onClick={() => sendRequestToEmployer(emp)}>Send Request</button>
-                  <button className="bg-blue-400 text-white px-3 py-1 rounded" onClick={() => openChatWithEmployer(emp)}>Chat</button>
-                  <button className="bg-gray-600 text-white px-3 py-1 rounded" onClick={() => viewProfile(emp)}>View</button>
-                </div>
-              </div>
-            ))
-          }
+              ))
+            }
+          </div>
         </div>
       </div>
 

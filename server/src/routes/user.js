@@ -1,13 +1,11 @@
 import express from "express";
 import User from "../models/user.js";
-import { protect } from "../middleware/authMiddleware.js"; // ✅ named import
-import { restrictTo } from "../middleware/roleMiddleware.js"; // adjust if your function is named differently
+import { protect } from "../middleware/authMiddleware.js";
+import { restrictTo } from "../middleware/roleMiddleware.js";
 
 const router = express.Router();
 
-// =====================
 // GET current user profile
-// =====================
 router.get("/profile", protect, async (req, res) => {
   try {
     const user = await User.findById(req.user.id).select("-password");
@@ -18,9 +16,7 @@ router.get("/profile", protect, async (req, res) => {
   }
 });
 
-// =====================
 // UPDATE current user profile
-// =====================
 router.put("/profile", protect, async (req, res) => {
   try {
     const user = await User.findById(req.user.id);
@@ -39,9 +35,19 @@ router.put("/profile", protect, async (req, res) => {
   }
 });
 
-// =====================
-// GET any user by ID (admin or employer access maybe)
-// =====================
+// GET all users (optionally filtered by role)
+router.get("/", protect, async (req, res) => {
+  try {
+    const role = req.query.role;
+    const query = role ? { role } : {};
+    const users = await User.find(query).select("-password");
+    res.json(users);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
+// GET any user by ID
 router.get("/:id", protect, restrictTo(["admin", "employer"]), async (req, res) => {
   try {
     const user = await User.findById(req.params.id).select("-password");
@@ -52,9 +58,7 @@ router.get("/:id", protect, restrictTo(["admin", "employer"]), async (req, res) 
   }
 });
 
-// =====================
-// UPDATE any user by ID (admin or employer)
-// =====================
+// UPDATE any user by ID
 router.put("/:id", protect, restrictTo(["admin", "employer"]), async (req, res) => {
   try {
     const user = await User.findById(req.params.id);

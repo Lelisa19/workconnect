@@ -23,6 +23,7 @@ import NonSkilledWorkerDashboard from "./components/dashboard/NonSkilledWorkerDa
 
 // Components
 import NotificationBell from "./components/common/NotificationBell";
+import ProfileLink from "./components/common/ProfileLink"; // New
 
 // Assets
 import logo from "./assets/logo.jpg";
@@ -54,6 +55,7 @@ function App() {
 
           {/* Right Controls */}
           <div className="hidden sm:flex items-center gap-4">
+
             {/* Notifications */}
             <Link to="/notifications" className="relative hover:text-blue-200 transition">
               <NotificationBell />
@@ -68,16 +70,16 @@ function App() {
               <div className="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center cursor-pointer">
                 👤
               </div>
-
               <div className="
-                absolute right-0 mt-2 w-44
+                absolute right-0 top-full
+                w-44
                 bg-white text-gray-700
                 rounded-lg shadow-lg
                 opacity-0 group-hover:opacity-100
                 transition-all duration-200
                 pointer-events-none group-hover:pointer-events-auto
               ">
-                <Link to="/dashboard/profile" className="block px-4 py-2 hover:bg-gray-50">Profile</Link>
+                <ProfileLink />  {/* Dynamic role-based link */}
                 <Link to="/settings" className="block px-4 py-2 hover:bg-gray-50">Settings</Link>
                 <Link to="/logout" className="block px-4 py-2 hover:bg-gray-50 text-red-500">Logout</Link>
               </div>
@@ -117,20 +119,29 @@ function App() {
           <Route path="/notifications" element={<Notifications />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/logout" element={<Logout />} />
-
-          {/* Dashboard with nested routes */}
-          <Route path="/dashboard" element={<Dashboard />}>
-            <Route path="admin" element={<AdminDashboard />} />
-            <Route path="employer" element={<EmployerDashboard />} />
-            <Route path="skilled" element={<SkilledWorkerDashboard />} />
-            <Route path="nonskilled" element={<NonSkilledWorkerDashboard />} />
-            <Route path="profile" element={<ProfilePage />} /> {/* added profile */}
-          </Route>
-
           <Route path="/jobs" element={<BrowseJobs />} />
           <Route path="/chat" element={<ChatPage />} />
           <Route path="/about" element={<About />} />
           <Route path="/contact" element={<Contact />} />
+
+          {/* Dashboard & Role-based Routes */}
+         <Route path="/dashboard" element={<Dashboard />}>
+  <Route path="employer" element={<EmployerDashboard />}>
+    <Route path="profile" element={<ProfilePage />} />
+  </Route>
+
+  <Route path="skilled" element={<SkilledWorkerDashboard />}>
+    <Route path="profile" element={<ProfilePage />} />
+  </Route>
+
+  <Route path="nonskilled" element={<NonSkilledWorkerDashboard />}>
+    <Route path="profile" element={<ProfilePage />} />
+  </Route>
+
+  <Route path="admin" element={<AdminDashboard />}>
+    <Route path="profile" element={<ProfilePage />} />
+  </Route>
+</Route>
         </Routes>
       </main>
 

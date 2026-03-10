@@ -25,35 +25,33 @@ export default function Register() {
   }, [urlRole, urlEmail]);
 
   const handleSubmit = async (e) => {
-    e.preventDefault();
-    setLoading(true);
+  e.preventDefault();
+  setLoading(true);
 
-    try {
-      const res = await axios.post("http://localhost:5000/api/auth/register", {
-        role,
-        email,
-        password,
-        name,
-        skills,
-        company,
-      });
+  try {
+    const payload = {
+      role,
+      email,
+      password,
+      name: role === "employer" ? company : name, // ensure `name` exists
+      skills,
+      company: role === "employer" ? company : "", // optional, keep for clarity
+    };
 
-      login(res.data); // save to AuthContext
-      navigate(`/dashboard/${role}`);
-
-    } catch (error) {
-      alert(error.response?.data?.message || "Registration failed");
-    }
-
+    const res = await axios.post("http://localhost:5000/api/auth/register", payload);
+    const { user, token } = res.data;
+    login(user, token);
+    navigate(`/dashboard/${role}`);
+  } catch (err) {
+    console.error(err);
+    alert(err.response?.data?.message || "Registration failed");
+  } finally {
     setLoading(false);
-  };
-
+  }
+};
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-100 px-4">
-      <form
-        onSubmit={handleSubmit}
-        className="w-full max-w-md bg-white p-8 rounded-2xl shadow-lg"
-      >
+      <form onSubmit={handleSubmit} className="w-full max-w-md bg-white p-8 rounded-2xl shadow-lg">
         <h2 className="text-2xl font-bold text-center mb-4">
           Register as {role.charAt(0).toUpperCase() + role.slice(1)}
         </h2>
@@ -62,11 +60,7 @@ export default function Register() {
           type="text"
           placeholder={role === "employer" ? "Company Name" : "Full Name"}
           value={role === "employer" ? company : name}
-          onChange={(e) =>
-            role === "employer"
-              ? setCompany(e.target.value)
-              : setName(e.target.value)
-          }
+          onChange={(e) => (role === "employer" ? setCompany(e.target.value) : setName(e.target.value))}
           className="w-full px-4 py-2 mb-3 border rounded-lg"
           required
         />
@@ -85,7 +79,7 @@ export default function Register() {
         <input
           type="email"
           placeholder="Email"
-          value={email || ""}
+          value={email}
           onChange={(e) => setEmail(e.target.value)}
           className="w-full px-4 py-2 mb-3 border rounded-lg"
           required
@@ -94,7 +88,7 @@ export default function Register() {
         <input
           type="password"
           placeholder="Password"
-          value={password || ""}
+          value={password}
           onChange={(e) => setPassword(e.target.value)}
           className="w-full px-4 py-2 mb-4 border rounded-lg"
           required
@@ -107,20 +101,18 @@ export default function Register() {
         >
           {loading ? "Registering..." : "Register"}
         </button>
-
         <p className="text-center text-sm text-gray-500 mt-2">
-          Already have an account?{" "}
-          <button
-            type="button"
-            className="text-blue-600 hover:underline"
-            onClick={() =>
-              navigate(`/login?role=${role}&email=${email}`)
-            }
-          >
-            Login
-          </button>
-        </p>
+  Already have an account?{" "}
+  <button
+    type="button"
+    className="text-blue-600 hover:underline"
+    onClick={() => navigate(`/login?role=${role}&email=${email}`)}
+  >
+    Login
+  </button>
+</p>
       </form>
+      
     </div>
   );
 }

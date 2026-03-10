@@ -1,5 +1,6 @@
 import React from "react";
-import { useJobs } from "../context/JobsContext";import JobCard from "../components/job/JobCard"; // optional: display each job nicely
+import { useJobs } from "../context/JobsContext";
+import JobCard from "../components/job/JobCard"; // optional: display each job nicely
 
 const BrowseJobs = () => {
   const { jobs, loading } = useJobs();
