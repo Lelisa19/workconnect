@@ -2,7 +2,10 @@ import React, { useState, useEffect, useContext } from "react";
 import { FaUserCircle } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import { AuthContext } from "../../context/AuthContext";
-import { load, save, loadAllUsers, loadAllJobs } from "../../utils/storage";
+import { save, load } from "../../utils/storage";
+import userService from "../../services/userService";
+import jobService from "../../services/jobService";
+import requestService from "../../services/requestService";
 
 export default function SkilledWorkerDashboard() {
   const { user } = useContext(AuthContext);
@@ -13,20 +16,18 @@ export default function SkilledWorkerDashboard() {
   const [previewEmployer, setPreviewEmployer] = useState(null);
 
   // ---------- Profile ----------
-  const [profile, setProfile] = useState(() =>
-    load(`wc_skilled_profile_${userEmail}`, {
-      name: user?.name || "",
-      email: user?.email || "",
-      avatar: null,
-      phone: "",
-      skills: [],
-      availability: "Available",
-      radius: "Local",
-      title: "",
-      experience: "",
-      desc: "",
-    })
-  );
+  const [profile, setProfile] = useState(() => ({
+    name: user?.name || "",
+    email: user?.email || "",
+    avatar: null,
+    phone: "",
+    skills: [],
+    availability: "Available",
+    radius: "Local",
+    title: "",
+    experience: "",
+    desc: "",
+  }));
   const [editing, setEditing] = useState(false);
 
   // ---------- Jobs ----------
@@ -44,33 +45,38 @@ export default function SkilledWorkerDashboard() {
   );
   const [employerSearch, setEmployerSearch] = useState("");
 
-  // ---------- Global Requests ----------
-  const [allRequests, setAllRequests] = useState(() =>
-    load("wc_requests", [])
-  );
-
   // ---------- Load data ----------
   useEffect(() => {
-    if (!userEmail) return;
+    const loadData = async () => {
+      try {
+        // Load jobs
+        const jobs = await jobService.getJobs();
+        setAvailableJobs(jobs.filter(j => j.category === "skilled"));
 
-    const allJobs = loadAllJobs();
-    setAvailableJobs(allJobs.filter(j => j.category === "skilled"));
+        // Load employers
+        const employers = await userService.getAllEmployers();
+        setAvailableEmployers(employers);
 
-    const allUsers = loadAllUsers();
-    const employers = allUsers.filter(u => u.role === "employer");
-    setAvailableEmployers(employers);
+        // Load requests
+        const requests = await requestService.getRequests();
+        const requestsToWorker = requests.filter(
+          r => r.receiver._id === user?._id && r.type === "employer-to-worker"
+        );
+        setEmployerRequests(requestsToWorker);
+      } catch (error) {
+        console.error("Error loading data:", error);
+      }
+    };
 
-    const requestsToWorker = allRequests.filter(
-      r => r.toEmail === userEmail && r.toRole === "worker" && r.fromRole === "employer"
-    );
-    setEmployerRequests(requestsToWorker);
-  }, [allRequests, userEmail]);
+    if (user) {
+      loadData();
+    }
+  }, [user]);
 
   // ---------- Persist ----------
   useEffect(() => { if(userEmail) save(`wc_skilled_profile_${userEmail}`, profile) }, [profile, userEmail]);
   useEffect(() => { if(userEmail) save(`wc_skilled_jobs_${userEmail}`, acceptedJobs) }, [acceptedJobs, userEmail]);
   useEffect(() => { if(userEmail) save(`wc_sent_requests_${userEmail}`, sentRequests) }, [sentRequests, userEmail]);
-  useEffect(() => save("wc_requests", allRequests), [allRequests]);
 
   // ---------- Handlers ----------
   const toggleProfileEdit = () => setEditing(!editing);
@@ -98,27 +104,38 @@ export default function SkilledWorkerDashboard() {
     }
   };
 
-  const sendRequestToEmployer = (emp) => {
-    const request = {
-      id: Date.now(),
-      fromEmail: userEmail,
-      fromRole: "worker",
-      toEmail: emp.email,
-      toRole: "employer",
-      status: "pending",
-      createdAt: new Date(),
-    };
-    setAllRequests(prev => [...prev, request]);
-    setSentRequests(prev => [...prev, emp]);
+  const sendRequestToEmployer = async (emp) => {
+    try {
+      await requestService.sendRequest(emp._id, {
+        type: "worker-to-employer"
+      });
+      setSentRequests(prev => [...prev, emp]);
+      alert(`Request sent to ${emp.name || "Employer"}`);
+    } catch (error) {
+      console.error("Error sending request:", error);
+      alert("Failed to send request");
+    }
   };
 
-  const acceptEmployerRequest = (req) => {
-    setAllRequests(prev => prev.map(r => r.id === req.id ? { ...r, status: "accepted" } : r));
-    alert(`Accepted request from ${req.fromEmail}`);
+  const acceptEmployerRequest = async (req) => {
+    try {
+      await requestService.updateRequestStatus(req._id, "approved");
+      setEmployerRequests(prev => prev.map(r => r._id === req._id ? { ...r, status: "approved" } : r));
+      alert(`Accepted request from ${req.sender.name}`);
+    } catch (error) {
+      console.error("Error accepting request:", error);
+      alert("Failed to accept request");
+    }
   };
 
-  const rejectEmployerRequest = (req) => {
-    setAllRequests(prev => prev.map(r => r.id === req.id ? { ...r, status: "rejected" } : r));
+  const rejectEmployerRequest = async (req) => {
+    try {
+      await requestService.updateRequestStatus(req._id, "rejected");
+      setEmployerRequests(prev => prev.map(r => r._id === req._id ? { ...r, status: "rejected" } : r));
+    } catch (error) {
+      console.error("Error rejecting request:", error);
+      alert("Failed to reject request");
+    }
   };
 
   const openChatWithEmployer = (employer) => {
@@ -199,10 +216,10 @@ export default function SkilledWorkerDashboard() {
           <h2 className="text-xl font-semibold mb-3">Employer Requests</h2>
           {employerRequests.length === 0 ? <p>No requests.</p> :
             employerRequests.map(emp => {
-              const status = allRequests.find(r => r.id === emp.id)?.status;
+              const status = emp.status;
               return (
-                <div key={emp.id} className={`border rounded-lg p-4 mb-3 shadow ${status === "accepted" ? "bg-green-50" : status === "rejected" ? "bg-red-50" : "bg-gray-50"}`}>
-                  <h3 className="font-semibold">{emp.fromEmail}</h3>
+                <div key={emp._id} className={`border rounded-lg p-4 mb-3 shadow ${status === "approved" ? "bg-green-50" : status === "rejected" ? "bg-red-50" : "bg-gray-50"}`}>
+                  <h3 className="font-semibold">{emp.sender?.name || emp.sender?.email}</h3>
                   <div className="flex gap-2 mt-2">
                     <button className="bg-green-600 text-white px-3 py-1 rounded" onClick={() => acceptEmployerRequest(emp)}>Accept</button>
                     <button className="bg-red-600 text-white px-3 py-1 rounded" onClick={() => rejectEmployerRequest(emp)}>Reject</button>

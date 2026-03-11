@@ -51,6 +51,18 @@ router.post("/", protect, async (req, res) => {
   }
 });
 
+// GET a single job by ID
+router.get("/:id", async (req, res) => {
+  try {
+    const job = await Job.findById(req.params.id).populate("employer", "name email");
+    if (!job) return res.status(404).json({ message: "Job not found" });
+    res.json(job);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Server error" });
+  }
+});
+
 // GET accepted jobs for a worker (based on approved requests)
 router.get("/accepted", protect, async (req, res) => {
   try {

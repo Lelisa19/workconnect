@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useContext } from "react";
 import { AuthContext } from "../context/AuthContext";
-import axios from "axios";
+import userService from "../services/userService";
 
 export default function ProfilePage() {
   const { token, user } = useContext(AuthContext);
@@ -10,12 +10,9 @@ export default function ProfilePage() {
   // Fetch profile data
   useEffect(() => {
     const fetchProfile = async () => {
-      if (!token) return;
       try {
-        const res = await axios.get("http://localhost:5000/api/users/profile", {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        setProfile(res.data);
+        const data = await userService.getUserProfile();
+        setProfile(data);
       } catch (err) {
         console.error("Failed to load profile:", err);
       } finally {
@@ -24,7 +21,7 @@ export default function ProfilePage() {
     };
 
     fetchProfile();
-  }, [token]);
+  }, []);
 
   if (loading) return <p>Loading profile...</p>;
   if (!profile) return <p>Profile not found or unauthorized</p>;

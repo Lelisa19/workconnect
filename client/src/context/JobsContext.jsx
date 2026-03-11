@@ -1,20 +1,29 @@
 import { createContext, useContext, useState, useEffect } from "react";
+import jobService from "../services/jobService";
 
 const JobsContext = createContext();
 
 export const JobsProvider = ({ children }) => {
   const [jobs, setJobs] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Example fetch (adjust to your backend route)
-    fetch("http://localhost:5000/api/jobs")
-      .then((res) => res.json())
-      .then((data) => setJobs(data))
-      .catch((err) => console.error(err));
+    const fetchJobs = async () => {
+      try {
+        const data = await jobService.getJobs();
+        setJobs(data);
+      } catch (err) {
+        console.error("Error fetching jobs:", err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchJobs();
   }, []);
 
   return (
-    <JobsContext.Provider value={{ jobs, setJobs }}>
+    <JobsContext.Provider value={{ jobs, setJobs, loading }}>
       {children}
     </JobsContext.Provider>
   );

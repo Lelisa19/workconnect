@@ -51,6 +51,29 @@ router.get("/", protect, async (req, res) => {
   }
 });
 
+// ------------------ Update Request Status ------------------
+router.put("/:requestId", protect, async (req, res) => {
+  try {
+    const { requestId } = req.params;
+    const { status } = req.body;
+    const request = await Request.findById(requestId);
+    if (!request) return res.status(404).json({ message: "Request not found" });
+
+    if (request.receiver.toString() !== req.user._id.toString())
+      return res.status(403).json({ message: "Not authorized" });
+
+    if (!["pending", "approved", "rejected"].includes(status))
+      return res.status(400).json({ message: "Invalid status" });
+
+    request.status = status;
+    await request.save();
+    res.json({ message: `Request ${status}`, request });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Server error" });
+  }
+});
+
 // ------------------ Accept Request ------------------
 router.put("/:requestId/accept", protect, async (req, res) => {
   try {

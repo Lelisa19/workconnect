@@ -1,58 +1,88 @@
 // services/userService.js
-
-const API_URL = "/api"; // Replace with your backend API base URL
+import api from "./api.js";
 
 const userService = {
   // Get current user's general profile
-  getUserProfile: async (userId) => {
-    const res = await fetch(`${API_URL}/users/${userId}`);
-    if (!res.ok) throw new Error("Failed to fetch user profile");
-    return res.json();
+  getUserProfile: async () => {
+    try {
+      const response = await api.get("/users/profile");
+      return response.data;
+    } catch (error) {
+      console.error("Error fetching user profile:", error);
+      throw error;
+    }
   },
 
-  // Get employer profile
-  getEmployerProfile: async (userId) => {
-    const res = await fetch(`${API_URL}/employers/${userId}`);
-    if (!res.ok) throw new Error("Failed to fetch employer profile");
-    return res.json();
+  // Get user by ID
+  getUserById: async (userId) => {
+    try {
+      const response = await api.get(`/users/${userId}`);
+      return response.data;
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      throw error;
+    }
   },
 
-  // Get worker profile (skilled or nonskilled)
-  getWorkerProfile: async (userId) => {
-    const res = await fetch(`${API_URL}/workers/${userId}`);
-    if (!res.ok) throw new Error("Failed to fetch worker profile");
-    return res.json();
+  // Get all users (optionally filtered by role)
+  getAllUsers: async (role = null) => {
+    try {
+      const params = role ? { role } : {};
+      const response = await api.get("/users", { params });
+      return response.data;
+    } catch (error) {
+      console.error("Error fetching users:", error);
+      throw error;
+    }
   },
 
-  // Update functions
-  updateUserProfile: async (userId, data) => {
-    const res = await fetch(`${API_URL}/users/${userId}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
-    });
-    if (!res.ok) throw new Error("Failed to update user profile");
-    return res.json();
+  // Get employer profile by email
+  getEmployerProfile: async (email) => {
+    try {
+      const response = await api.get(`/employers/profile/${email}`);
+      return response.data;
+    } catch (error) {
+      console.error("Error fetching employer profile:", error);
+      throw error;
+    }
   },
 
-  updateEmployerProfile: async (userId, data) => {
-    const res = await fetch(`${API_URL}/employers/${userId}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
-    });
-    if (!res.ok) throw new Error("Failed to update employer profile");
-    return res.json();
+  // Get all employers
+  getAllEmployers: async () => {
+    return userService.getAllUsers("employer");
   },
 
-  updateWorkerProfile: async (userId, data) => {
-    const res = await fetch(`${API_URL}/workers/${userId}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
-    });
-    if (!res.ok) throw new Error("Failed to update worker profile");
-    return res.json();
+  // Get all workers
+  getAllWorkers: async () => {
+    try {
+      const response = await api.get("/workers");
+      return response.data;
+    } catch (error) {
+      console.error("Error fetching workers:", error);
+      throw error;
+    }
+  },
+
+  // Update current user profile
+  updateUserProfile: async (data) => {
+    try {
+      const response = await api.put("/users/profile", data);
+      return response.data;
+    } catch (error) {
+      console.error("Error updating user profile:", error);
+      throw error;
+    }
+  },
+
+  // Update employer profile by email
+  updateEmployerProfile: async (email, data) => {
+    try {
+      const response = await api.put(`/employers/profile/${email}`, data);
+      return response.data;
+    } catch (error) {
+      console.error("Error updating employer profile:", error);
+      throw error;
+    }
   },
 };
 

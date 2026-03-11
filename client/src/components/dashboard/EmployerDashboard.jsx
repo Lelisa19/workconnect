@@ -62,10 +62,10 @@ export default function EmployerDashboard() {
       setJobs(Array.isArray(jobsRes.data) ? jobsRes.data : []);
 
       // fetch requests where this employer is the receiver
-      const reqRes = await api.get(`/worker-requests`);
+      const reqRes = await api.get(`/requests`);
       console.log("reqRes.data:", reqRes.data);
       const filtered = Array.isArray(reqRes.data)
-        ? reqRes.data.filter(r => r.type === "worker-to-employer")
+        ? reqRes.data.filter(r => r.receiver._id === user._id && r.type === "worker-to-employer")
         : [];
       console.log("filtered worker requests:", filtered);
       setWorkerRequests(filtered);
@@ -117,7 +117,7 @@ export default function EmployerDashboard() {
 
   try {
     const body = { jobId: selectedJobId || null, type: "employer-to-worker" };
-    const res = await api.post(`/worker-requests/${worker._id}`, body);
+    const res = await api.post(`/requests/${worker._id}`, body);
     console.log("Request sent successfully:", res.data);
 
     // Remove worker from available list
@@ -189,7 +189,7 @@ export default function EmployerDashboard() {
 
   const acceptWorkerRequest = async (req) => {
     try {
-      await api.put(`/worker-requests/${req._id}/accept`);
+      await api.put(`/requests/${req._id}/accept`);
       setWorkerRequests(prev => prev.filter(r => r._id !== req._id));
       alert(`Accepted request from ${req.sender?.name || req.sender?.email}`);
     } catch (err) {
@@ -199,7 +199,7 @@ export default function EmployerDashboard() {
 
   const rejectWorkerRequest = async (req) => {
     try {
-      await api.put(`/worker-requests/${req._id}/reject`);
+      await api.put(`/requests/${req._id}/reject`);
       setWorkerRequests(prev => prev.filter(r => r._id !== req._id));
       alert(`Rejected request from ${req.sender?.name || req.sender?.email}`);
     } catch (err) {

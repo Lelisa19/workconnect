@@ -43,23 +43,24 @@ export default function NonSkilledWorkerDashboard() {
 
        
         // fetch requests where current user is receiver (worker)
-        const employerReqRes = await api.get(`/worker-requests`);
+        const employerReqRes = await api.get(`/requests`);
         // only show those sent by employers
         const employerReqs = Array.isArray(employerReqRes.data)
-          ? employerReqRes.data.filter(r => r.type === "employer-to-worker")
+          ? employerReqRes.data.filter(r => r.receiver._id === user._id && r.type === "employer-to-worker")
           : [];
         setEmployerRequests(employerReqs);
 
-        // requests sent by this worker (could filter local state)
-        const sentReqRes = await api.get(`/worker-requests`);
+        // requests sent by this worker
+        const sentReqRes = await api.get(`/requests`);
         const sentReqs = Array.isArray(sentReqRes.data)
-          ? sentReqRes.data.filter(r => r.sender.email === userEmail && r.type === "worker-to-employer")
-              .map(r => ({ email: r.receiver?.email || "" }))
+          ? sentReqRes.data.filter(r => r.sender._id === user._id && r.type === "worker-to-employer")
+              .map(r => r.receiver)
           : [];
         setSentRequests(sentReqs);
 
-        const acceptedRes = await api.get(`/jobs/accepted?workerEmail=${userEmail}`);
-        setAcceptedJobs(Array.isArray(acceptedRes.data) ? acceptedRes.data : []);
+        // For now, accepted jobs will be stored locally or we can add a backend endpoint later
+        // const acceptedRes = await api.get(`/jobs/accepted?workerEmail=${userEmail}`);
+        // setAcceptedJobs(Array.isArray(acceptedRes.data) ? acceptedRes.data : []);
       } catch (error) {
         console.error("Failed to load dashboard data:", error);
       }
@@ -84,14 +85,12 @@ useEffect(() => {
 
   const sendRequestForJob = async (job) => {
     try {
-      await api.post(`/jobs/${job.id}/requests`, {
-        workerEmail: userEmail,
-        workerName: profile.name,
-        phone: profile.phone,
-        availability: profile.availability,
+      await api.post(`/requests/${job.employer._id}`, {
+        jobId: job._id,
+        type: "worker-to-employer"
       });
-      setSentRequests(prev => [...prev, { jobId: job.id }]);
-      alert(`Request sent to ${job.company}`);
+      setSentRequests(prev => [...prev, job.employer]);
+      alert(`Request sent to ${job.employer.name}`);
     } catch (err) {
       console.error(err);
       alert("Failed to send request.");
@@ -107,7 +106,7 @@ useEffect(() => {
 
     try {
       const body = { jobId: null, type: "worker-to-employer" };
-      const res = await api.post(`/worker-requests/${employer._id}`, body);
+      const res = await api.post(`/requests/${employer._id}`, body);
       setSentRequests(prev => [...prev, { email: employer.email }]);
       alert(`Request sent to ${employer.name}`);
     } catch (err) {
@@ -118,7 +117,7 @@ useEffect(() => {
 
   const acceptEmployerRequest = async (req) => {
     try {
-      await api.put(`/worker-requests/${req._id}/accept`);
+      await api.put(`/requests/${req._id}/accept`);
       setEmployerRequests(prev => prev.filter(r => r._id !== req._id));
       alert(`Accepted request from ${req.sender?.email || "employer"}`);
     } catch (err) {
@@ -128,7 +127,7 @@ useEffect(() => {
 
   const rejectEmployerRequest = async (req) => {
     try {
-      await api.put(`/worker-requests/${req._id}/reject`);
+      await api.put(`/requests/${req._id}/reject`);
       setEmployerRequests(prev => prev.filter(r => r._id !== req._id));
     } catch (err) {
       console.error(err);

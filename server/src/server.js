@@ -25,9 +25,27 @@ await connectDB();
 const app = express();
 
 // Middleware
+// configure CORS to allow multiple origins (comma-separated in env)
+const rawOrigins = process.env.CLIENT_URL || "";
+// allow any localhost port or explicitly listed origins
+const allowedOrigins = rawOrigins
+  .split(",")
+  .map((u) => u.trim())
+  .filter(Boolean);
+
 app.use(
   cors({
-    origin: process.env.CLIENT_URL,
+    origin: (origin, callback) => {
+      if (!origin) return callback(null, true);
+      if (
+        allowedOrigins.includes(origin) ||
+        origin.startsWith("http://localhost:") ||
+        origin.startsWith("https://localhost:")
+      ) {
+        return callback(null, true);
+      }
+      callback(new Error(`CORS policy: origin ${origin} not allowed`));
+    },
     methods: ["GET", "POST", "PUT", "DELETE"],
     credentials: true,
   })
@@ -40,7 +58,14 @@ const server = http.createServer(app);
 // Setup Socket.IO
 const io = new Server(server, {
   cors: {
-    origin: process.env.CLIENT_URL,
+    origin: (origin, callback) => {
+      if (!origin) return callback(null, true);
+      if (allowedOrigins.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error("Socket CORS policy: Origin not allowed"));
+      }
+    },
     methods: ["GET", "POST"],
     credentials: true,
   },
@@ -70,7 +95,7 @@ app.use("/api/users", userRoutes);
 app.use("/api/chat", chatRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/jobs", jobRoutes);
-app.use("/api/worker-requests", workerRequestsRoutes);
+app.use("/api/requests", workerRequestsRoutes);
 app.use("/api/employer", employerRoutes);
 
 const PORT = process.env.PORT || 5000;

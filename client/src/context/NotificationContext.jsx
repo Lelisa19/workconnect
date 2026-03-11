@@ -1,21 +1,43 @@
 // client/src/context/NotificationContext.jsx
 import { createContext, useContext, useState, useEffect } from "react";
-import { getNotifications } from "../services/notificationService.js";
+import notificationService from "../services/notificationService.js";
 
 const NotificationContext = createContext();
 
 export const NotificationProvider = ({ children }) => {
   const [notifications, setNotifications] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const data = getNotifications();
-    setNotifications(data);
+    const fetchNotifications = async () => {
+      try {
+        const data = await notificationService.getNotifications();
+        setNotifications(data);
+      } catch (error) {
+        console.error("Error fetching notifications:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchNotifications();
   }, []);
+
+  const markAsRead = async (notificationId) => {
+    try {
+      await notificationService.markAsRead(notificationId);
+      setNotifications(prev => prev.map(n => 
+        n._id === notificationId ? { ...n, read: true } : n
+      ));
+    } catch (error) {
+      console.error("Error marking notification as read:", error);
+    }
+  };
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   return (
-    <NotificationContext.Provider value={{ notifications, setNotifications, unreadCount }}>
+    <NotificationContext.Provider value={{ notifications, setNotifications, unreadCount, loading, markAsRead }}>
       {children}
     </NotificationContext.Provider>
   );
