@@ -4,7 +4,7 @@ import User from "../models/user.js";
 
 export const protect = async (req, res, next) => {
   let token;
-
+console.log("Auth header:", req.headers.authorization);
   if (req.headers.authorization && req.headers.authorization.startsWith("Bearer")) {
     try {
       token = req.headers.authorization.split(" ")[1];

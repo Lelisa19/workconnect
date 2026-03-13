@@ -3,6 +3,10 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import axios from "axios";
 import { AuthContext } from "../context/AuthContext";
 
+import GoogleLoginWrapper from "../components/GoogleLoginWrapper";
+
+// inside JSX
+
 const ADMIN_EMAIL = "admin@gmail.com";
 const ADMIN_PASSWORD = "admin123";
 
@@ -30,12 +34,12 @@ export default function Login() {
       }
 
       // Backend login
-      const res = await axios.post("http://localhost:5000/api/auth/login", {
+      const res = await axios.post(`${import.meta.env.VITE_API_URL}/api/auth/login`, {
         email,
         password,
       });
 
-      const { user, token } = res.data; // backend must return { user, token }
+      const { user, token } = res.data;
       login(user, token);
       navigate(`/dashboard/${user.role}`);
     } catch (err) {
@@ -46,53 +50,75 @@ export default function Login() {
     }
   };
 
+  const handleGoogleLogin = async (credentialResponse) => {
+    try {
+      const token = credentialResponse?.credential;
+      if (!token) return alert("Google login failed: no token");
+
+      const res = await axios.post(`${import.meta.env.VITE_API_URL}/api/auth/google-login`, { token });
+      const { user, token: appToken } = res.data;
+
+      login(user, appToken);
+      navigate(`/dashboard/${user.role}`);
+    } catch (err) {
+      console.error("Google login failed:", err);
+      alert("Google login failed");
+    }
+    console.log("Google Client ID:", import.meta.env.VITE_GOOGLE_CLIENT_ID);
+  };
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-100 px-4">
       <form onSubmit={handleSubmit} className="w-full max-w-md bg-white p-8 rounded-2xl shadow-lg">
-        <h2 className="text-2xl font-bold text-center mb-4">
-          Login as {role.charAt(0).toUpperCase() + role.slice(1)}
-        </h2>
-
-       <input
-  type="email"
-  placeholder="Email"
-  className="w-full p-3 mb-4 border rounded-lg"
-  required
-  value={email}
-  onChange={(e) => setEmail(e.target.value)}
-  autoComplete="username"   // ✅ Add this
-/>
+        <h2 className="text-2xl font-bold text-center mb-4">Login as {role.charAt(0).toUpperCase() + role.slice(1)}</h2>
 
         <input
-  type="password"
-  placeholder="Password"
-  className="w-full p-3 mb-4 border rounded-lg"
-  required
-  value={password}
-  onChange={(e) => setPassword(e.target.value)}
-  autoComplete="current-password"
-/>
+          type="email"
+          placeholder="Email"
+          className="w-full p-3 mb-4 border rounded-lg"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          autoComplete="username"
+        />
+
+        <input
+          type="password"
+          placeholder="Password"
+          className="w-full p-3 mb-4 border rounded-lg"
+          required
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          autoComplete="current-password"
+        />
+
         <button
           type="submit"
           disabled={loading}
-          className={`w-full py-3 rounded-lg font-semibold text-white ${
-            loading ? "bg-gray-400 cursor-not-allowed" : "bg-blue-600 hover:bg-blue-700"
-          }`}
+          className={`w-full py-3 rounded-lg font-semibold text-white ${loading ? "bg-gray-400 cursor-not-allowed" : "bg-blue-600 hover:bg-blue-700"
+            }`}
         >
           {loading ? "Logging in..." : "Login"}
         </button>
+
+        <div className="flex justify-center mt-4">
+          <GoogleLoginWrapper
+            onSuccess={handleGoogleLogin}
+            onError={() => console.log("Google Login Failed")}
+          />
+        </div>
+
         <p className="text-sm text-gray-500 text-center mt-6">
-  Don’t have an account?{" "}
-  <button
-    type="button"
-    className="text-blue-600 hover:underline"
-    onClick={() => navigate(`/register?role=${role}`)}
-  >
-    Register
-  </button>
-</p>
-      </form>
-      
-    </div>
+          Don’t have an account?{" "}
+          <button
+            type="button"
+            className="text-blue-600 hover:underline"
+            onClick={() => navigate(`/register?role=${role}`)}
+          >
+            Register
+          </button>
+        </p>
+      </form >
+    </div >
   );
 }

@@ -1,14 +1,21 @@
-// client/src/context/NotificationContext.jsx
 import { createContext, useContext, useState, useEffect } from "react";
 import notificationService from "../services/notificationService.js";
+import { AuthContext } from "./AuthContext.jsx";
 
 const NotificationContext = createContext();
 
 export const NotificationProvider = ({ children }) => {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
+  const { user } = useContext(AuthContext);
 
   useEffect(() => {
+    if (!user) {
+      setNotifications([]);
+      setLoading(false);
+      return;
+    }
+
     const fetchNotifications = async () => {
       try {
         const data = await notificationService.getNotifications();
@@ -21,7 +28,7 @@ export const NotificationProvider = ({ children }) => {
     };
 
     fetchNotifications();
-  }, []);
+  }, [user]);
 
   const markAsRead = async (notificationId) => {
     try {

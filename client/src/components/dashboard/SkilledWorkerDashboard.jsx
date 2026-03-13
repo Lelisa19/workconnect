@@ -16,9 +16,9 @@ export default function SkilledWorkerDashboard() {
   const [previewEmployer, setPreviewEmployer] = useState(null);
 
   // ---------- Profile ----------
-  const [profile, setProfile] = useState(() => ({
-    name: user?.name || "",
-    email: user?.email || "",
+  const [profile, setProfile] = useState({
+    name: "",
+    email: "",
     avatar: null,
     phone: "",
     skills: [],
@@ -27,40 +27,55 @@ export default function SkilledWorkerDashboard() {
     title: "",
     experience: "",
     desc: "",
-  }));
+  });
   const [editing, setEditing] = useState(false);
 
   // ---------- Jobs ----------
   const [availableJobs, setAvailableJobs] = useState([]);
-  const [acceptedJobs, setAcceptedJobs] = useState(() =>
-    load(`wc_skilled_jobs_${userEmail}`, [])
-  );
+  const [acceptedJobs, setAcceptedJobs] = useState([]);
   const [jobSearch, setJobSearch] = useState("");
 
   // ---------- Employers ----------
   const [availableEmployers, setAvailableEmployers] = useState([]);
   const [employerRequests, setEmployerRequests] = useState([]);
-  const [sentRequests, setSentRequests] = useState(() =>
-    load(`wc_sent_requests_${userEmail}`, [])
-  );
+  const [sentRequests, setSentRequests] = useState([]);
   const [employerSearch, setEmployerSearch] = useState("");
+
+  // ---------- Sync profile with user ----------
+  useEffect(() => {
+    if (user) {
+      setProfile({
+        name: user.name || "",
+        email: user.email || "",
+        avatar: user.avatar || null,
+        phone: user.phone || "",
+        skills: user.skills || [],
+        availability: user.availability || "Available",
+        radius: user.radius || "Local",
+        title: user.title || "",
+        experience: user.experience || "",
+        desc: user.desc || "",
+      });
+
+      // Load persisted jobs and requests
+      setAcceptedJobs(load(`wc_skilled_jobs_${user.email}`, []));
+      setSentRequests(load(`wc_sent_requests_${user.email}`, []));
+    }
+  }, [user]);
 
   // ---------- Load data ----------
   useEffect(() => {
     const loadData = async () => {
       try {
-        // Load jobs
         const jobs = await jobService.getJobs();
         setAvailableJobs(jobs.filter(j => j.category === "skilled"));
 
-        // Load employers
         const employers = await userService.getAllEmployers();
         setAvailableEmployers(employers);
 
-        // Load requests
         const requests = await requestService.getRequests();
         const requestsToWorker = requests.filter(
-          r => r.receiver._id === user?._id && r.type === "employer-to-worker"
+          r => r.receiver?._id === user?._id && r.type === "employer-to-worker"
         );
         setEmployerRequests(requestsToWorker);
       } catch (error) {
@@ -68,27 +83,25 @@ export default function SkilledWorkerDashboard() {
       }
     };
 
-    if (user) {
-      loadData();
-    }
+    if (user) loadData();
   }, [user]);
 
-  // ---------- Persist ----------
-  useEffect(() => { if(userEmail) save(`wc_skilled_profile_${userEmail}`, profile) }, [profile, userEmail]);
-  useEffect(() => { if(userEmail) save(`wc_skilled_jobs_${userEmail}`, acceptedJobs) }, [acceptedJobs, userEmail]);
-  useEffect(() => { if(userEmail) save(`wc_sent_requests_${userEmail}`, sentRequests) }, [sentRequests, userEmail]);
+  // ---------- Persist data ----------
+  useEffect(() => { if (userEmail) save(`wc_skilled_profile_${userEmail}`, profile) }, [profile, userEmail]);
+  useEffect(() => { if (userEmail) save(`wc_skilled_jobs_${userEmail}`, acceptedJobs) }, [acceptedJobs, userEmail]);
+  useEffect(() => { if (userEmail) save(`wc_sent_requests_${userEmail}`, sentRequests) }, [sentRequests, userEmail]);
 
   // ---------- Handlers ----------
   const toggleProfileEdit = () => setEditing(!editing);
 
   const acceptJob = (job) => {
-    if (!acceptedJobs.find(j => j.id === job.id)) {
+    if (!acceptedJobs.find(j => j._id === job._id)) {
       setAcceptedJobs([...acceptedJobs, { ...job, status: "Accepted" }]);
     }
   };
 
   const sendRequestForJob = (job) => {
-    const key = `wc_job_requests_${job.id}`;
+    const key = `wc_job_requests_${job._id}`;
     const existing = load(key, []);
     if (!existing.find(r => r.email === userEmail)) {
       existing.push({
@@ -106,9 +119,7 @@ export default function SkilledWorkerDashboard() {
 
   const sendRequestToEmployer = async (emp) => {
     try {
-      await requestService.sendRequest(emp._id, {
-        type: "worker-to-employer"
-      });
+      await requestService.sendRequest(emp._id, { type: "worker-to-employer" });
       setSentRequests(prev => [...prev, emp]);
       alert(`Request sent to ${emp.name || "Employer"}`);
     } catch (error) {
@@ -121,7 +132,7 @@ export default function SkilledWorkerDashboard() {
     try {
       await requestService.updateRequestStatus(req._id, "approved");
       setEmployerRequests(prev => prev.map(r => r._id === req._id ? { ...r, status: "approved" } : r));
-      alert(`Accepted request from ${req.sender.name}`);
+      alert(`Accepted request from ${req.sender?.name}`);
     } catch (error) {
       console.error("Error accepting request:", error);
       alert("Failed to accept request");
@@ -166,7 +177,10 @@ export default function SkilledWorkerDashboard() {
           <div className="relative flex flex-col items-center -mt-20 px-6">
             <div className="relative">
               <div className="w-36 h-36 rounded-full border-4 border-white shadow-xl overflow-hidden bg-gray-200">
-                {profile.avatar ? <img src={profile.avatar} className="w-full h-full object-cover" /> : <FaUserCircle className="text-gray-400 text-8xl w-full h-full" />}
+                {profile.avatar
+                  ? <img src={profile.avatar} className="w-full h-full object-cover" alt="Avatar" />
+                  : <FaUserCircle className="text-gray-400 text-8xl w-full h-full" />
+                }
               </div>
               <label className={`absolute bottom-0 right-0 bg-black/70 text-white p-2 rounded-full cursor-pointer hover:scale-110 transition transform ${editing ? "block" : "hidden"}`} title="Change profile picture">
                 <input type="file" className="hidden" accept="image/*" onChange={e => {
@@ -210,23 +224,19 @@ export default function SkilledWorkerDashboard() {
 
       {/* ---------- Dashboard Sections ---------- */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-
         {/* Employer Requests */}
         <div className="bg-white p-6 rounded-xl shadow">
           <h2 className="text-xl font-semibold mb-3">Employer Requests</h2>
           {employerRequests.length === 0 ? <p>No requests.</p> :
-            employerRequests.map(emp => {
-              const status = emp.status;
-              return (
-                <div key={emp._id} className={`border rounded-lg p-4 mb-3 shadow ${status === "approved" ? "bg-green-50" : status === "rejected" ? "bg-red-50" : "bg-gray-50"}`}>
-                  <h3 className="font-semibold">{emp.sender?.name || emp.sender?.email}</h3>
-                  <div className="flex gap-2 mt-2">
-                    <button className="bg-green-600 text-white px-3 py-1 rounded" onClick={() => acceptEmployerRequest(emp)}>Accept</button>
-                    <button className="bg-red-600 text-white px-3 py-1 rounded" onClick={() => rejectEmployerRequest(emp)}>Reject</button>
-                  </div>
+            employerRequests.map(emp => (
+              <div key={emp._id} className={`border rounded-lg p-4 mb-3 shadow ${emp.status === "approved" ? "bg-green-50" : emp.status === "rejected" ? "bg-red-50" : "bg-gray-50"}`}>
+                <h3 className="font-semibold">{emp.sender?.name || emp.sender?.email}</h3>
+                <div className="flex gap-2 mt-2">
+                  <button className="bg-green-600 text-white px-3 py-1 rounded" onClick={() => acceptEmployerRequest(emp)}>Accept</button>
+                  <button className="bg-red-600 text-white px-3 py-1 rounded" onClick={() => rejectEmployerRequest(emp)}>Reject</button>
                 </div>
-              );
-            })
+              </div>
+            ))
           }
         </div>
 
@@ -236,7 +246,7 @@ export default function SkilledWorkerDashboard() {
           <input type="text" placeholder="Search jobs..." value={jobSearch} onChange={e => setJobSearch(e.target.value)} className="w-full mb-4 px-4 py-2 rounded-xl shadow-inner border focus:outline-none focus:ring-2 focus:ring-blue-300" />
           {filteredJobs.length === 0 ? <p>No available jobs.</p> :
             filteredJobs.map(job => (
-              <div key={job.id} className="border rounded-lg p-4 mb-3 shadow bg-gray-50">
+              <div key={job._id} className="border rounded-lg p-4 mb-3 shadow bg-gray-50">
                 <p className="font-semibold">{job.title}</p>
                 <p className="text-sm">{job.company || "Employer"} • {job.location || "N/A"} • {job.salary || "N/A"}</p>
                 <div className="flex gap-2 mt-2">
@@ -253,7 +263,7 @@ export default function SkilledWorkerDashboard() {
           <h2 className="text-xl font-semibold mb-3">Accepted Jobs</h2>
           {acceptedJobs.length === 0 ? <p>No accepted jobs.</p> :
             acceptedJobs.map(job => (
-              <div key={job.id} className="border rounded-lg p-4 mb-3 shadow bg-gray-50 flex justify-between items-center">
+              <div key={job._id} className="border rounded-lg p-4 mb-3 shadow bg-gray-50 flex justify-between items-center">
                 <p className="font-semibold">{job.title}</p>
                 <span className="text-green-700 px-2 py-1 bg-green-100 rounded-full">{job.status}</span>
               </div>
@@ -267,10 +277,10 @@ export default function SkilledWorkerDashboard() {
           <input type="text" placeholder="Search employers..." value={employerSearch} onChange={e => setEmployerSearch(e.target.value)} className="w-full mb-4 px-4 py-2 rounded-xl shadow-inner border focus:outline-none focus:ring-2 focus:ring-blue-300" />
           {filteredEmployers.length === 0 ? <p>No available employers.</p> :
             filteredEmployers.map(emp => (
-              <div key={emp.email} className="border rounded-lg p-4 mb-3 shadow bg-gray-50">
+              <div key={emp._id} className="border rounded-lg p-4 mb-3 shadow bg-gray-50">
                 <div className="flex items-center gap-3 mb-2">
                   <div className="w-12 h-12 rounded-full overflow-hidden bg-gray-200">
-                    {emp.avatar ? <img src={emp.avatar} className="w-full h-full object-cover" /> : <FaUserCircle className="w-full h-full text-gray-400" />}
+                    {emp.avatar ? <img src={emp.avatar} className="w-full h-full object-cover" alt={emp.name} /> : <FaUserCircle className="w-full h-full text-gray-400" />}
                   </div>
                   <h3 className="font-semibold">{emp.name}</h3>
                 </div>

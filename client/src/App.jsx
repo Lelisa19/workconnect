@@ -35,39 +35,39 @@ function App() {
     <div className="flex flex-col min-h-screen bg-gradient-to-br from-gray-50 via-white to-blue-50">
 
       {/* ================= HEADER ================= */}
-      <header className="bg-blue-600 text-white shadow-md">
+      <header className="bg-white text-gray-900 shadow-md">
         <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
 
           {/* Logo */}
           <Link to="/" className="flex items-center gap-3">
-            <img src={logo} alt="Logo" className="w-10 h-10 rounded-full object-cover object-top border border-white/30" />
+            <img src={logo} alt="Logo" className="w-10 h-10 rounded-full object-cover object-top border border-gray-300" />
             <span className="text-lg font-semibold tracking-wide">WorkConnect</span>
           </Link>
 
           {/* Desktop Navigation */}
           <nav className="hidden sm:flex items-center gap-6 text-sm">
-            <Link to="/" className="hover:text-blue-200 transition">Home</Link>
-            <Link to="/jobs" className="hover:text-blue-200 transition">Browse Jobs</Link>
-            <Link to="/chat" className="hover:text-blue-200 transition">Chat</Link>
-            <Link to="/about" className="hover:text-blue-200 transition">About</Link>
-            <Link to="/contact" className="hover:text-blue-200 transition">Contact</Link>
+            <Link to="/" className="hover:text-gray-600 transition">Home</Link>
+            <Link to="/jobs" className="hover:text-gray-600 transition">Browse Jobs</Link>
+            <Link to="/chat" className="hover:text-gray-600 transition">Chat</Link>
+            <Link to="/about" className="hover:text-gray-600 transition">About</Link>
+            <Link to="/contact" className="hover:text-gray-600 transition">Contact</Link>
           </nav>
 
           {/* Right Controls */}
           <div className="hidden sm:flex items-center gap-4">
 
             {/* Notifications */}
-            <Link to="/notifications" className="relative hover:text-blue-200 transition">
+            <Link to="/notifications" className="relative hover:text-gray-600 transition">
               <NotificationBell />
             </Link>
 
             {/* Auth Links */}
-            <Link to="/login" className="text-sm hover:text-blue-200 transition">Login</Link>
-            <Link to="/register" className="text-sm hover:text-blue-200 transition">Register</Link>
+            <Link to="/login" className="text-sm hover:text-gray-600 transition">Login</Link>
+            <Link to="/register" className="text-sm hover:text-gray-600 transition">Register</Link>
 
             {/* Profile Menu */}
             <div className="relative group">
-              <div className="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center cursor-pointer">
+              <div className="w-9 h-9 rounded-full bg-gray-200 flex items-center justify-center cursor-pointer">
                 👤
               </div>
               <div className="
@@ -98,14 +98,14 @@ function App() {
 
         {/* Mobile Menu */}
         {menuOpen && (
-          <div className="sm:hidden bg-blue-600 px-4 pb-3 space-y-2 text-sm">
-            <Link to="/" className="block text-white/90 hover:text-white">Home</Link>
-            <Link to="/jobs" className="block text-white/90 hover:text-white">Browse Jobs</Link>
-            <Link to="/chat" className="block text-white/90 hover:text-white">Chat</Link>
-            <Link to="/about" className="block text-white/90 hover:text-white">About</Link>
-            <Link to="/contact" className="block text-white/90 hover:text-white">Contact</Link>
-            <Link to="/login" className="block text-white/90 hover:text-white">Login</Link>
-            <Link to="/register" className="block text-white/90 hover:text-white">Register</Link>
+          <div className="sm:hidden bg-white px-4 pb-3 space-y-2 text-sm border-t border-gray-200">
+            <Link to="/" className="block text-gray-700 hover:text-gray-900">Home</Link>
+            <Link to="/jobs" className="block text-gray-700 hover:text-gray-900">Browse Jobs</Link>
+            <Link to="/chat" className="block text-gray-700 hover:text-gray-900">Chat</Link>
+            <Link to="/about" className="block text-gray-700 hover:text-gray-900">About</Link>
+            <Link to="/contact" className="block text-gray-700 hover:text-gray-900">Contact</Link>
+            <Link to="/login" className="block text-gray-700 hover:text-gray-900">Login</Link>
+            <Link to="/register" className="block text-gray-700 hover:text-gray-900">Register</Link>
           </div>
         )}
       </header>
@@ -146,7 +146,7 @@ function App() {
       </main>
 
       {/* ================= FOOTER ================= */}
-      <footer className="bg-blue-700 text-white text-sm py-4 text-center">
+      <footer className="bg-gray-100 text-gray-700 text-sm py-4 text-center border-t border-gray-200">
         © {new Date().getFullYear()} WorkConnect. All rights reserved.
       </footer>
     </div>

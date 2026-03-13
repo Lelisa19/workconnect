@@ -23,7 +23,11 @@ dotenv.config();
 await connectDB();
 
 const app = express();
-
+app.use((req, res, next) => {
+  res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+  res.setHeader("Cross-Origin-Embedder-Policy", "require-corp");
+  next();
+});
 // Middleware
 // configure CORS to allow multiple origins (comma-separated in env)
 const rawOrigins = process.env.CLIENT_URL || "";

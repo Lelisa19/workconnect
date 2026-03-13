@@ -1,17 +1,16 @@
 // server/src/routes/auth.js
 import express from "express";
-import { registerUser, loginUser } from "../controllers/authController.js";
+import { registerUser, loginUser, googleLogin } from "../controllers/authController.js";
 
 const router = express.Router();
 
-// @route   POST /api/auth/register
-// @desc    Register new user
-// @access  Public
+// Register
 router.post("/register", registerUser);
 
-// @route   POST /api/auth/login
-// @desc    Login user and return token
-// @access  Public
+// Email login
 router.post("/login", loginUser);
+
+// Google login
+router.post("/google-login", googleLogin);
 
 export default router;
